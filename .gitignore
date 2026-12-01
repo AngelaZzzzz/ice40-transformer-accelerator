@@ -29,6 +29,8 @@ __pycache__/
 mcu/**/Output/
 mcu/**/*.jlink
 mcu/**/*.emSession
+**/segger_project/*
+!**/segger_project/*.emProject
 
 # Linter configuration (local)
 .svlint.toml

@@ -21,7 +21,7 @@
 #define MODE_BRINGUP  3
 
 #ifndef MODE
-#define MODE MODE_APP
+#define MODE MODE_BRINGUP
 #endif
 
 #define TEST_WORDS     256
