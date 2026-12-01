@@ -213,6 +213,7 @@ module matvec_engine_tb #(
         instr.cols_m1 = cm1;
         instr.shift   = sh;
         instr.flags   = {alt, s8};
+        @(negedge clk);
         start   = 1'b1;
         running = 1'b1;
         @(negedge clk);
@@ -272,6 +273,7 @@ module matvec_engine_tb #(
         n_done = 0;
         instr    = {$urandom, $urandom};
         instr[47:44] = op;
+        @(negedge clk);
         start = 1'b1;
         @(negedge clk);
         start = 1'b0;

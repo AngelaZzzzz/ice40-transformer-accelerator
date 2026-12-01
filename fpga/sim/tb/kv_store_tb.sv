@@ -161,6 +161,7 @@ module kv_store_tb();
         n_done = 0;
         n_wr   = 0;
         active = 1;
+        @(negedge clk);
         start  = 1'b1;
         @(negedge clk);
         start  = 1'b0;

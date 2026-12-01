@@ -13,7 +13,8 @@
 //
 // EMBED, per SPRAM word k (11 cycles): read the letter word, read the
 // position word, then write its 8 lanes, one per cycle. Each lane sum is
-// registered, then shifted and saturated in the next cycle.
+// registered with its saturation test (against limits for the shift,
+// set at start), then shifted or replaced by the limit in the next cycle.
 // VADD and VRELU stream one element per cycle: read on read ports A
 // (dst for VADD, src for VRELU) and B (src), register the sum, and write
 // 3 cycles after the read. Reads
@@ -65,7 +66,7 @@ module vecop
     } state_t;
 
     state_t      state;
-    logic        go;
+    logic        is_vec, go;
     logic [7:0]  i;           // element index, 0 .. C-1
     logic [7:0]  last_i;
     logic [2:0]  lane;
@@ -84,7 +85,10 @@ module vecop
     // EMBED pipeline
     logic        e1, elast1;
     logic [9:0]  ea1;
-    logic [8:0]  esum1;
+    logic [8:0]  lane_sum, esum1;
+    logic        sat_hi1, sat_lo1;
+    logic [3:0]  sh_q;
+    logic [8:0]  hi_q, lo_q;  // largest and smallest sums that fit
 
     // Stream pipeline (VADD, VRELU)
     logic        v1, last1, v2, last2;
@@ -100,8 +104,12 @@ module vecop
     logic [3:0]  step;
     logic signed [32:0] p, pr, t;
 
-    assign go = start && (instr.op == OP_EMBED || instr.op == OP_VADD ||
-                          instr.op == OP_VMUL  || instr.op == OP_VRELU);
+    always_ff @(posedge clk)
+        is_vec <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
+                   instr.op == OP_VMUL  || instr.op == OP_VRELU);
+
+    assign go = start && is_vec;
+    assign lane_sum = embed_sum(tok_q[8 * lane +: 8], pos_q[8 * lane +: 8]);
     assign last_i = {instr.cols_m1, 3'b111};
     assign dst_a  = {instr.dst, 3'b000};
     assign src_a  = {instr.src, 3'b000};
@@ -122,11 +130,18 @@ module vecop
         return $signed({a[7], a}) + $signed({b[7], b});
     endfunction
 
-    function automatic logic [15:0] embed_sat(input logic [8:0] sum,
-                                              input logic [3:0] s);
-        logic signed [23:0] sh;
-        sh = 24'($signed(sum)) <<< s;
-        return sat16(33'(sh));
+    // EMBED limits: sum << s saturates iff sum > 32767 >> s or
+    // sum < -(32768 >> s); clamped to the 9-bit sum range
+    function automatic logic [8:0] embed_hi(input logic [3:0] s);
+        logic [15:0] h;
+        h = 16'h7FFF >> s;
+        return (h > 16'd255) ? 9'd255 : h[8:0];
+    endfunction
+
+    function automatic logic [8:0] embed_lo(input logic [3:0] s);
+        logic [16:0] m;
+        m = 17'h08000 >> s;
+        return (m > 17'd256) ? 9'h100 : 9'(-m);
     endfunction
 
     function automatic logic [16:0] vadd_sum(input logic [15:0] a,
@@ -175,7 +190,9 @@ module vecop
             if (e1) begin
                 wv    <= 1'b1;
                 wa    <= ea1;
-                wd    <= embed_sat(esum1, instr.shift);
+                wd    <= sat_hi1 ? 16'h7FFF
+                       : sat_lo1 ? 16'h8000
+                       :           16'($signed(esum1)) << sh_q;
                 wlast <= elast1;
             end
 
@@ -203,6 +220,9 @@ module vecop
                         i       <= '0;
                         lane    <= '0;
                         ra_base <= (instr.op == OP_VADD) ? dst_a : src_a;
+                        sh_q    <= instr.shift;
+                        hi_q    <= embed_hi(instr.shift);
+                        lo_q    <= embed_lo(instr.shift);
                         tok_a   <= instr.base + {6'b0, letter, 3'b000};
                         pos_a   <= instr.base
                                    + {5'b0, 1'b1, 1'b0, pos, 3'b000};
@@ -238,8 +258,9 @@ module vecop
                 S_E_WR: begin
                     e1     <= 1'b1;
                     ea1    <= dst_a + {2'b00, i};
-                    esum1  <= embed_sum(tok_q[8 * lane +: 8],
-                                        pos_q[8 * lane +: 8]);
+                    esum1   <= lane_sum;
+                    sat_hi1 <= $signed(lane_sum) > $signed(hi_q);
+                    sat_lo1 <= $signed(lane_sum) < $signed(lo_q);
                     elast1 <= (i == last_i);
                     i      <= i + 8'd1;
                     lane  <= lane + 3'd1;
