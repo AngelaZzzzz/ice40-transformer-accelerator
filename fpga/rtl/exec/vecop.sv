@@ -12,9 +12,11 @@
 // with k = i / 8, l = i % 8.
 //
 // EMBED, per SPRAM word k (11 cycles): read the letter word, read the
-// position word, then write its 8 lanes, one per cycle.
+// position word, then write its 8 lanes, one per cycle. Each lane sum is
+// registered, then shifted and saturated in the next cycle.
 // VADD and VRELU stream one element per cycle: read on read ports A
-// (dst for VADD, src for VRELU) and B (src), write 2 cycles later. Reads
+// (dst for VADD, src for VRELU) and B (src), register the sum, and write
+// 3 cycles after the read. Reads
 // run ahead of writes, and each element reads and writes only its own
 // index, so src may equal dst.
 // VMUL is unused by the current program and all eight MAC16s belong to
@@ -77,9 +79,15 @@ module vecop
     logic [15:0] wd;
     logic        wlast;
 
+    // EMBED pipeline
+    logic        e1, elast1;
+    logic [9:0]  ea1;
+    logic [8:0]  esum1;
+
     // Stream pipeline (VADD, VRELU)
-    logic        v1, last1;
-    logic [9:0]  a1;
+    logic        v1, last1, v2, last2;
+    logic [9:0]  a1, a2;
+    logic [16:0] x2;
 
     // VMUL datapath
     logic [15:0] mb;          // magnitude, |-32768| = 32768 fits
@@ -105,19 +113,21 @@ module vecop
     endfunction
 
     // EMBED element: sign-extended byte sum (9 bits), shifted into 24 bits
-    function automatic logic [15:0] embed_elem(input logic [7:0] a,
-                                               input logic [7:0] b,
-                                               input logic [3:0] s);
-        logic signed [8:0]  sum;
+    function automatic logic [8:0] embed_sum(input logic [7:0] a,
+                                             input logic [7:0] b);
+        return $signed({a[7], a}) + $signed({b[7], b});
+    endfunction
+
+    function automatic logic [15:0] embed_sat(input logic [8:0] sum,
+                                              input logic [3:0] s);
         logic signed [23:0] sh;
-        sum = $signed({a[7], a}) + $signed({b[7], b});
-        sh  = 24'(sum) <<< s;
+        sh = 24'($signed(sum)) <<< s;
         return sat16(33'(sh));
     endfunction
 
-    function automatic logic [15:0] vadd_elem(input logic [15:0] a,
-                                              input logic [15:0] b);
-        return sat16(33'($signed(a)) + 33'($signed(b)));
+    function automatic logic [16:0] vadd_sum(input logic [15:0] a,
+                                             input logic [15:0] b);
+        return 17'($signed(a)) + 17'($signed(b));
     endfunction
 
     function automatic logic [15:0] relu_elem(input logic [15:0] a);
@@ -138,23 +148,48 @@ module vecop
             i     <= '0;
             k     <= '0;
             lane  <= '0;
-            wv    <= 1'b0;
-            wlast <= 1'b0;
-            v1    <= 1'b0;
-            last1 <= 1'b0;
+            wv     <= 1'b0;
+            wlast  <= 1'b0;
+            e1     <= 1'b0;
+            elast1 <= 1'b0;
+            v1     <= 1'b0;
+            last1  <= 1'b0;
+            v2     <= 1'b0;
+            last2  <= 1'b0;
         end else begin
-            wv    <= 1'b0;
-            wlast <= 1'b0;
-            v1    <= 1'b0;
-            last1 <= 1'b0;
+            wv     <= 1'b0;
+            wlast  <= 1'b0;
+            e1     <= 1'b0;
+            elast1 <= 1'b0;
+            v1     <= 1'b0;
+            last1  <= 1'b0;
+            v2     <= 1'b0;
+            last2  <= 1'b0;
 
-            // Stream write stage: data read last cycle
-            if (v1) begin
+            // EMBED write stage: lane sum registered last cycle
+            if (e1) begin
                 wv    <= 1'b1;
-                wa    <= a1;
-                wd    <= (instr.op == OP_VADD) ? vadd_elem(ra_data, rb_data)
-                                               : relu_elem(ra_data);
-                wlast <= last1;
+                wa    <= ea1;
+                wd    <= embed_sat(esum1, instr.shift);
+                wlast <= elast1;
+            end
+
+            // Stream sum stage: data read last cycle
+            if (v1) begin
+                v2    <= 1'b1;
+                a2    <= a1;
+                x2    <= (instr.op == OP_VADD) ? vadd_sum(ra_data, rb_data)
+                                               : {ra_data[15], ra_data};
+                last2 <= last1;
+            end
+
+            // Stream write stage
+            if (v2) begin
+                wv    <= 1'b1;
+                wa    <= a2;
+                wd    <= (instr.op == OP_VADD) ? sat16(33'($signed(x2)))
+                                               : relu_elem(x2[15:0]);
+                wlast <= last2;
             end
 
             case (state)
@@ -181,12 +216,12 @@ module vecop
                     state <= S_E_WR;
                 end
                 S_E_WR: begin
-                    wv    <= 1'b1;
-                    wa    <= dst_a + {2'b00, i};
-                    wd    <= embed_elem(tok_q[8 * lane +: 8],
-                                        pos_q[8 * lane +: 8], instr.shift);
-                    wlast <= (i == last_i);
-                    i     <= i + 8'd1;
+                    e1     <= 1'b1;
+                    ea1    <= dst_a + {2'b00, i};
+                    esum1  <= embed_sum(tok_q[8 * lane +: 8],
+                                        pos_q[8 * lane +: 8]);
+                    elast1 <= (i == last_i);
+                    i      <= i + 8'd1;
                     lane  <= lane + 3'd1;
                     if (lane == 3'd7) begin
                         k     <= k + 5'd1;
