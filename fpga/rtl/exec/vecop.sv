@@ -88,10 +88,12 @@ module vecop
     logic        v1, last1, v2, last2;
     logic [9:0]  a1, a2;
     logic [16:0] x2;
+    logic [9:0]  ra_base;     // dst for VADD, src for VRELU
 
     // VMUL datapath
     logic [15:0] mb;          // magnitude, |-32768| = 32768 fits
     logic        neg;
+    logic [14:0] rnd;         // rounding constant, 2^(shift-1) or 0
     logic [31:0] macc, mcand;
     logic [3:0]  step;
     logic signed [32:0] p, t;
@@ -195,9 +197,10 @@ module vecop
             case (state)
                 S_IDLE:
                     if (go) begin
-                        i    <= '0;
-                        k    <= '0;
-                        lane <= '0;
+                        i       <= '0;
+                        k       <= '0;
+                        lane    <= '0;
+                        ra_base <= (instr.op == OP_VADD) ? dst_a : src_a;
                         case (instr.op)
                             OP_EMBED: state <= S_E_TOK;
                             OP_VMUL:  state <= S_M_RD;
@@ -246,6 +249,8 @@ module vecop
                     mcand <= {16'h0000, mag(ra_data)};
                     mb    <= mag(rb_data);
                     neg   <= ra_data[15] ^ rb_data[15];
+                    rnd   <= (instr.shift == 4'd0) ? 15'd0
+                             : 15'd1 << (instr.shift - 4'd1);
                     macc  <= '0;
                     step  <= '0;
                     state <= S_M_MUL;
@@ -263,8 +268,7 @@ module vecop
                     state <= S_M_RND;
                 end
                 S_M_RND: begin
-                    if (instr.shift != 4'd0)
-                        p <= p + (33'sd1 <<< (instr.shift - 4'd1));
+                    p     <= p + $signed({18'b0, rnd});
                     state <= S_M_SHR;
                 end
                 S_M_SHR: begin
@@ -308,8 +312,7 @@ module vecop
                           + 14'(k);
             end
             S_STREAM: begin
-                ra_addr = ((instr.op == OP_VADD) ? dst_a : src_a)
-                          + {2'b00, i};
+                ra_addr = ra_base + {2'b00, i};
                 rb_addr = (instr.op == OP_VADD) ? src_a + {2'b00, i} : '0;
             end
             S_M_RD: begin
