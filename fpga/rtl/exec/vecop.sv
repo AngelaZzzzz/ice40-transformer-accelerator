@@ -58,8 +58,7 @@ module vecop
         S_DRAIN,    // VADD, VRELU: last writes in flight
         S_M_RD,     // VMUL: read both operands
         S_M_LD,     // VMUL: load the multiplier
-        S_M_MUL,    // VMUL: 16 shift-add steps
-        S_M_SGN,    // VMUL: apply the sign
+        S_M_MUL,    // VMUL: 16 signed shift-add steps
         S_M_RND,    // VMUL: add the rounding constant
         S_M_SHR,    // VMUL: arithmetic shift right
         S_M_SAT     // VMUL: saturate and write
@@ -100,16 +99,16 @@ module vecop
     logic [15:0] mb;          // magnitude, |-32768| = 32768 fits
     logic        neg;
     logic [14:0] rnd;         // rounding constant, 2^(shift-1) or 0
-    logic [31:0] macc, mcand;
+    logic [31:0] mcand;
     logic [3:0]  step;
-    logic signed [32:0] p, pr, t;
+    logic signed [32:0] macc, pr, t;
 
     always_ff @(posedge clk)
         is_vec <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
                    instr.op == OP_VMUL  || instr.op == OP_VRELU);
 
     assign go = start && is_vec;
-    assign lane_sum = embed_sum(tok_q[8 * lane +: 8], pos_q[8 * lane +: 8]);
+    assign lane_sum = embed_sum(tok_q[7:0], pos_q[7:0]);
     assign last_i = {instr.cols_m1, 3'b111};
     assign dst_a  = {instr.dst, 3'b000};
     assign src_a  = {instr.src, 3'b000};
@@ -261,6 +260,8 @@ module vecop
                     esum1   <= lane_sum;
                     sat_hi1 <= $signed(lane_sum) > $signed(hi_q);
                     sat_lo1 <= $signed(lane_sum) < $signed(lo_q);
+                    tok_q   <= tok_q >> 8;
+                    pos_q   <= pos_q >> 8;
                     elast1 <= (i == last_i);
                     i      <= i + 8'd1;
                     lane  <= lane + 3'd1;
@@ -299,19 +300,17 @@ module vecop
                     state <= S_M_MUL;
                 end
                 S_M_MUL: begin
-                    if (mb[0]) macc <= macc + mcand;
+                    if (mb[0]) begin
+                        macc <= neg ? macc - $signed({1'b0, mcand})
+                                    : macc + $signed({1'b0, mcand});
+                    end
                     mcand <= mcand << 1;
                     mb    <= mb >> 1;
                     step  <= step + 4'd1;
-                    if (step == 4'd15) state <= S_M_SGN;
-                end
-                S_M_SGN: begin
-                    p     <= $signed(({1'b0, macc} ^ {33{neg}})
-                                     + {32'b0, neg});
-                    state <= S_M_RND;
+                    if (step == 4'd15) state <= S_M_RND;
                 end
                 S_M_RND: begin
-                    pr    <= p + $signed({18'b0, rnd});
+                    pr    <= macc + $signed({18'b0, rnd});
                     state <= S_M_SHR;
                 end
                 S_M_SHR: begin
