@@ -34,7 +34,7 @@ module kv_store
      output logic [63:0] sp_wdata,
      output logic [7:0]  sp_bytemask);
 
-    logic        go, alt;
+    logic        is_kv, go, alt;
     logic        reading;
     logic [5:0]  c;           // channel being read
     logic        v1;          // ra_data holds channel c1
@@ -47,7 +47,10 @@ module kv_store
     logic [63:0] wdata_q;
     logic [7:0]  mask_q;
 
-    assign go    = start && (instr.op == OP_KVSTORE);
+    always_ff @(posedge clk)
+        is_kv <= (instr.op == OP_KVSTORE);
+
+    assign go    = start && is_kv;
     assign alt   = instr.flags[F_ALT];
     assign byte1 = ra_data[7:0];
 

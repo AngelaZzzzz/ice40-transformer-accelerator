@@ -53,6 +53,7 @@ module cmd_decoder(input  logic        clk,
     logic [63:0] read_word;
     logic [15:0] score_word;
     logic        read_pending, score_req, score_pending, first_read;
+    logic        clear_q;
 
     assign next_lane = byte_count + 3'd1;
 
@@ -66,8 +67,9 @@ module cmd_decoder(input  logic        clk,
         score_req <= 1'b0;
         read_pending <= spi_re;
         score_pending <= score_req;
+        clear_q <= rst || !cs_active || cs_start;
 
-        if (rst || !cs_active || cs_start) begin
+        if (clear_q) begin
             state <= OPCODE;
             tx_byte <= 8'h00;
             byte_count <= 3'd0;

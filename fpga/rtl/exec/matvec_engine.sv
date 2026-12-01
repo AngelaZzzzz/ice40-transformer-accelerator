@@ -57,7 +57,7 @@ module matvec_engine
      output logic [15:0] sb_wdata,
      output logic [31:0] l0_acc);
 
-    logic               go;
+    logic               is_mv, go;
     logic               issuing, last_col, last_grp;
     logic [7:0]         col;
     logic [4:0]         grp;
@@ -84,7 +84,10 @@ module matvec_engine
     logic [7:0]         wb_row;
     logic               alt;
 
-    assign go  = start && (instr.op == OP_MATVEC);
+    always_ff @(posedge clk)
+        is_mv <= (instr.op == OP_MATVEC);
+
+    assign go  = start && is_mv;
     assign alt = instr.flags[F_ALT];
 
     // Issue: one column per cycle, groups back to back
