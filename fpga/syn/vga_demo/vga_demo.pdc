@@ -1,5 +1,5 @@
 # VGA demo constraints: pins (interface spec section 8) and clocks
-ldc_set_location -site {35} [get_ports clk_12m]
+ldc_set_location -site {20} [get_ports clk_12m]
 ldc_set_location -site {44} [get_ports vga_hs]
 ldc_set_location -site {45} [get_ports vga_vs]
 ldc_set_location -site {46} [get_ports vga_r]

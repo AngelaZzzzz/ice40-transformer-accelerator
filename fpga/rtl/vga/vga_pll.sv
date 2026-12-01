@@ -5,7 +5,8 @@
 
 // One iCE40UP PLL_B (the primitive that Radiant's IP Catalog PLL wraps),
 // simple feedback (interface spec section 8). The reference is the
-// UPduino's 12 MHz oscillator, top-level input clk_12m on pin 35:
+// UPduino's 12 MHz oscillator, top-level input clk_12m on pin 20 through
+// the OSC jumper (R16):
 //   phase detector  12 MHz / (DIVR + 1)    = 12 / 1   = 12 MHz
 //   VCO             12 MHz x (DIVF + 1)    = 12 x 67  = 804 MHz
 //   pix_clk         804 MHz / 2^DIVQ       = 804 / 32 = 25.125 MHz

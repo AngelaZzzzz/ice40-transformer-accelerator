@@ -4,7 +4,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // The VGA path of gpt_top on its own, with no MCU, SPI or accelerator:
-// 12 MHz oscillator (clk_12m, pin 35) -> vga_pll (25.125 MHz) ->
+// 12 MHz oscillator (clk_12m, pin 20) -> vga_pll (25.125 MHz) ->
 // vga_timing -> text_renderer, with text_buffer loaded at power-up from
 // demo_text.mem (written by tools/make_demo_text.py) and font_rom from
 // font.mem. Clocks and resets are built the same way as in gpt_top. There
