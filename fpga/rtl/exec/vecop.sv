@@ -69,7 +69,9 @@ module vecop
     logic [7:0]  i;           // element index, 0 .. C-1
     logic [7:0]  last_i;
     logic [2:0]  lane;
-    logic [4:0]  k;           // EMBED word index, 0 .. C/8-1
+    logic [13:0] tok_a, pos_a;  // EMBED SPRAM addresses of word k
+    logic        sp_re_q;
+    logic [13:0] sp_addr_q;
     logic [63:0] tok_q, pos_q;
     logic [9:0]  dst_a, src_a;
 
@@ -96,7 +98,7 @@ module vecop
     logic [14:0] rnd;         // rounding constant, 2^(shift-1) or 0
     logic [31:0] macc, mcand;
     logic [3:0]  step;
-    logic signed [32:0] p, t;
+    logic signed [32:0] p, pr, t;
 
     assign go = start && (instr.op == OP_EMBED || instr.op == OP_VADD ||
                           instr.op == OP_VMUL  || instr.op == OP_VRELU);
@@ -148,8 +150,9 @@ module vecop
         if (rst) begin
             state <= S_IDLE;
             i     <= '0;
-            k     <= '0;
             lane  <= '0;
+            sp_re_q   <= 1'b0;
+            sp_addr_q <= '0;
             wv     <= 1'b0;
             wlast  <= 1'b0;
             e1     <= 1'b0;
@@ -198,21 +201,35 @@ module vecop
                 S_IDLE:
                     if (go) begin
                         i       <= '0;
-                        k       <= '0;
                         lane    <= '0;
                         ra_base <= (instr.op == OP_VADD) ? dst_a : src_a;
+                        tok_a   <= instr.base + {6'b0, letter, 3'b000};
+                        pos_a   <= instr.base
+                                   + {5'b0, 1'b1, 1'b0, pos, 3'b000};
                         case (instr.op)
-                            OP_EMBED: state <= S_E_TOK;
+                            OP_EMBED: begin
+                                sp_re_q   <= 1'b1;
+                                sp_addr_q <= instr.base
+                                             + {6'b0, letter, 3'b000};
+                                state     <= S_E_TOK;
+                            end
                             OP_VMUL:  state <= S_M_RD;
                             default:  state <= S_STREAM;
                         endcase
                     end
 
                 // EMBED
-                S_E_TOK: state <= S_E_POS;
+                S_E_TOK: begin
+                    sp_addr_q <= pos_a;
+                    state     <= S_E_POS;
+                end
                 S_E_POS: begin
-                    tok_q <= sp_rdata;
-                    state <= S_E_CAP;
+                    sp_re_q   <= 1'b0;
+                    sp_addr_q <= '0;
+                    tok_a     <= tok_a + 14'd1;
+                    pos_a     <= pos_a + 14'd1;
+                    tok_q     <= sp_rdata;
+                    state     <= S_E_CAP;
                 end
                 S_E_CAP: begin
                     pos_q <= sp_rdata;
@@ -227,8 +244,13 @@ module vecop
                     i      <= i + 8'd1;
                     lane  <= lane + 3'd1;
                     if (lane == 3'd7) begin
-                        k     <= k + 5'd1;
-                        state <= (i == last_i) ? S_IDLE : S_E_TOK;
+                        if (i == last_i) begin
+                            state <= S_IDLE;
+                        end else begin
+                            sp_re_q   <= 1'b1;
+                            sp_addr_q <= tok_a;
+                            state     <= S_E_TOK;
+                        end
                     end
                 end
 
@@ -263,16 +285,16 @@ module vecop
                     if (step == 4'd15) state <= S_M_SGN;
                 end
                 S_M_SGN: begin
-                    p     <= neg ? -$signed({1'b0, macc})
-                                 :  $signed({1'b0, macc});
+                    p     <= $signed(({1'b0, macc} ^ {33{neg}})
+                                     + {32'b0, neg});
                     state <= S_M_RND;
                 end
                 S_M_RND: begin
-                    p     <= p + $signed({18'b0, rnd});
+                    pr    <= p + $signed({18'b0, rnd});
                     state <= S_M_SHR;
                 end
                 S_M_SHR: begin
-                    t     <= p >>> instr.shift;
+                    t     <= pr >>> instr.shift;
                     state <= S_M_SAT;
                 end
                 S_M_SAT: begin
@@ -296,21 +318,13 @@ module vecop
     // Ports (0 when unused)
     // ---------------------------------------------------------------------
 
+    assign sp_re   = sp_re_q;
+    assign sp_addr = sp_addr_q;
+
     always_comb begin
-        sp_re   = 1'b0;
-        sp_addr = '0;
         ra_addr = '0;
         rb_addr = '0;
         case (state)
-            S_E_TOK: begin
-                sp_re   = 1'b1;
-                sp_addr = instr.base + {6'b0, letter, 3'b000} + 14'(k);
-            end
-            S_E_POS: begin
-                sp_re   = 1'b1;
-                sp_addr = instr.base + 14'd256 + {7'b0, pos, 3'b000}
-                          + 14'(k);
-            end
             S_STREAM: begin
                 ra_addr = ra_base + {2'b00, i};
                 rb_addr = (instr.op == OP_VADD) ? src_a + {2'b00, i} : '0;
