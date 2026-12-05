@@ -1,0 +1,32 @@
+---
+title: "Results"
+subtitle: "What works, measured"
+---
+
+## Summary
+
+<!-- TODO: what was demonstrated -->
+
+## Correctness
+
+<!-- TODO: bit-exact scores against the Python integer model on hardware
+(bring-up test); simulation results; quantization loss (float vs int) -->
+
+## Speed
+
+<!-- TODO: cycles and time per letter at 48 MHz, compared with running
+the same model on the MCU -->
+
+## FPGA resources and timing
+
+<!-- TODO: LUT, register, EBR, SPRAM and DSP usage and maximum frequency
+from the Radiant reports -->
+
+## Sample output
+
+<!-- TODO: names generated for a few prefixes -->
+
+::: {.callout-note}
+## To do
+All sections above.
+:::

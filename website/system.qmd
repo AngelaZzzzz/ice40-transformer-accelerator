@@ -1,0 +1,42 @@
+---
+title: "System Design"
+subtitle: "Block diagram, schematics and the new hardware"
+---
+
+## System block diagram
+
+![System block diagram](images/system_block_diagram.png){#fig-system}
+
+<!-- TODO: describe the data flow: keyboard -> MCU -> SPI -> FPGA
+accelerator -> scores -> MCU sampling -> SPI text writes -> VGA -->
+
+## Schematics
+
+<!-- TODO: full wiring schematic (UPduino, STM32L432KC Nucleo, PS/2
+connector, VGA HD15 with 270 ohm resistors, OSC jumper R16, reset
+button, LED). Pin tables are in docs/interface_spec.md sections 7 and 8. -->
+
+::: {.callout-note}
+## To do
+Schematic.
+:::
+
+## New hardware
+
+### VGA monitor
+
+<!-- TODO: 640x480 timing, how a resistor DAC drives the 0.7 V analog
+inputs, what the FPGA generates -->
+
+### PS/2 keyboard
+
+<!-- TODO: PS/2 clock/data protocol, open-collector lines, scan codes -->
+
+### iCE40UP5K resources beyond the labs
+
+<!-- TODO: SPRAM, sysDSP (MAC16), PLL from the 12 MHz oscillator -->
+
+::: {.callout-note}
+## To do
+Descriptions of the new hardware.
+:::

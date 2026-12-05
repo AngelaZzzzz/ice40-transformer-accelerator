@@ -1,0 +1,36 @@
+---
+title: "MCU Design"
+subtitle: "Firmware on the STM32L432KC"
+---
+
+## Overview
+
+<!-- TODO: firmware structure (mcu/src) and the main loop in main.c:
+modes APP, SPI_TEST, PS2_TEST, BRINGUP -->
+
+## SPI link to the FPGA
+
+<!-- TODO: command set (docs/interface_spec.md section 7), DONE line,
+model loading over SPI -->
+
+## PS/2 keyboard
+
+<!-- TODO: EXTI on the clock line, timer timestamps, frame and scan code
+decoding -->
+
+## Generation and sampling
+
+<!-- TODO: per-letter loop, reading scores, temperature sampling -->
+
+## VGA text output
+
+<!-- TODO: display.c: cursor, scrolling through the 15-row text buffer -->
+
+## Testing
+
+<!-- TODO: host-side tests in mcu/test and the bring-up mode -->
+
+::: {.callout-note}
+## To do
+All sections above.
+:::

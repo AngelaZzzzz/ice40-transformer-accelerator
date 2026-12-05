@@ -1,0 +1,45 @@
+---
+title: "FPGA Design"
+subtitle: "The accelerator, its instruction set and the VGA text display on the iCE40UP5K"
+---
+
+## Overview
+
+<!-- TODO: block diagram of gpt_top (fpga/rtl/gpt_top.sv) and a short
+tour: SPI slave and command decoder, sequencer and program memory,
+execution units, memories, VGA -->
+
+## Instruction set
+
+<!-- TODO: summary table of the 9 opcodes from docs/interface_spec.md
+section 3, and the per-letter program -->
+
+## Execution units
+
+### Matrix-vector engine
+
+<!-- TODO: 8 MAC lanes on the sysDSP blocks, 64-bit SPRAM words,
+requantizer, lane-0 sharing -->
+
+### Element-wise unit (vecop) and KV store
+
+### RMSNorm and softmax
+
+## Memories
+
+<!-- TODO: SPRAM map, vector register file, score buffer -->
+
+## VGA text display
+
+<!-- TODO: PLL, timing generator, text buffer, font ROM, renderer
+pipeline, scroll clock crossing -->
+
+## Verification
+
+<!-- TODO: testbench approach (self-checking, bit-exact against the Python
+model) and a table of testbenches -->
+
+::: {.callout-note}
+## To do
+All sections above.
+:::

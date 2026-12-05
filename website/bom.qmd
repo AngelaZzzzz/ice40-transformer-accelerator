@@ -1,0 +1,16 @@
+---
+title: "Bill of Materials"
+toc: false
+---
+
+<!-- TODO: fill in every part; mark parts supplied by the E155 kit or
+the stockroom -->
+
+| Item | Part number | Source | Quantity | Unit price | Total |
+|---|---|---|---|---|---|
+| | | | | | |
+
+::: {.callout-note}
+## To do
+Bill of materials.
+:::

@@ -1,0 +1,58 @@
+project:
+  type: website
+  resources:
+    - images/
+
+website:
+  title: "iCE40 Transformer Accelerator"
+  description: "E155 final project: a character-level transformer running on an iCE40UP5K FPGA, with an STM32L432KC host, PS/2 keyboard input and VGA text output."
+  page-navigation: true
+  back-to-top-navigation: true
+  open-graph: true
+  repo-url: https://github.com/AngelaZzzzz/ice40-transformer-accelerator
+  navbar:
+    title: "iCE40 Transformer Accelerator"
+    collapse-below: lg
+    left:
+      - href: index.qmd
+        text: Home
+      - href: system.qmd
+        text: System
+      - href: fpga.qmd
+        text: FPGA
+      - href: mcu.qmd
+        text: MCU
+      - href: results.qmd
+        text: Results
+      - href: bom.qmd
+        text: BOM
+      - href: guides.qmd
+        text: Guides
+      - href: team.qmd
+        text: Team
+    right:
+      - icon: github
+        href: https://github.com/AngelaZzzzz/ice40-transformer-accelerator
+        aria-label: GitHub repository
+  page-footer:
+    left: "© 2026 Angela Zheng and Zachary Wood"
+    center: "E155 Microprocessor-Based Systems, Harvey Mudd College"
+    right:
+      - icon: github
+        href: https://github.com/AngelaZzzzz/ice40-transformer-accelerator
+        aria-label: GitHub repository
+
+format:
+  html:
+    theme:
+      light: [cosmo, theme-light.scss]
+      dark: [cosmo, theme-dark.scss]
+    css: styles.css
+    toc: true
+    toc-location: right
+    toc-title: "On this page"
+    smooth-scroll: true
+    code-copy: true
+    highlight-style: github
+    lightbox: true
+    fig-cap-location: bottom

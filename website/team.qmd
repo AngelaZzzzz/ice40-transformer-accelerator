@@ -1,0 +1,29 @@
+---
+title: "Team"
+subtitle: "Bios, acknowledgements and references"
+---
+
+## Team
+
+### Angela Zheng
+
+<!-- TODO: bio and photo -->
+
+### Zachary Wood
+
+<!-- TODO: bio and photo -->
+
+## Acknowledgements
+
+<!-- TODO -->
+
+## References
+
+<!-- TODO: iCE40UP5K and SP256K/MAC16 datasheets, STM32L432KC reference
+manual, VGA timing source, PS/2 protocol source, font source (unscii by
+viznut, public domain), training dataset, transformer papers -->
+
+::: {.callout-note}
+## To do
+Bios, acknowledgements and references.
+:::

@@ -1,0 +1,54 @@
+---
+title: "iCE40 Transformer Accelerator"
+subtitle: "A character-level transformer that generates names, running on a 5,280-LUT FPGA"
+author: "Angela Zheng and Zachary Wood"
+---
+
+<!-- TODO: hero photo of the finished design -->
+
+## Abstract
+
+<!-- TODO: one paragraph. What the system does (type a prefix on a PS/2
+keyboard, the FPGA finishes the name on a VGA monitor), how (2-layer int8
+transformer on the iCE40UP5K, STM32L432KC host over SPI), and the headline
+results (bit-exact with the Python model on hardware, speed, resources). -->
+
+::: {.callout-note}
+## To do
+Abstract.
+:::
+
+## Demo video
+
+<!-- TODO: link to the video in the course Google Drive folder, titled
+Zheng_Wood_<VideoName> -->
+
+::: {.callout-note}
+## To do
+Demo video link.
+:::
+
+## System at a glance
+
+![System block diagram](images/system_block_diagram.png){#fig-block}
+
+<!-- TODO: two or three sentences walking through the diagram -->
+
+## Photos
+
+<!-- TODO: photos of the finished design (overall setup, breadboard
+close-up, monitor showing a generated name) -->
+
+::: {.callout-note}
+## To do
+Photos of the finished design.
+:::
+
+## Where to go next
+
+- [System](system.qmd): block diagram, schematics and the new hardware
+- [FPGA design](fpga.qmd) and [MCU design](mcu.qmd)
+- [Results](results.qmd) and the [bill of materials](bom.qmd)
+- [Guides](guides.qmd): techniques future E155 students can reuse
+- [Team](team.qmd): bios, acknowledgements and references
+- [Source code on GitHub](https://github.com/AngelaZzzzz/ice40-transformer-accelerator)
