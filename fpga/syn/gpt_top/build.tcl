@@ -63,6 +63,8 @@ foreach m $images {
 prj_create -name gpt_top -dir $out -impl impl_1 \
     -dev iCE40UP5K-SG48I -performance "High-Performance_1.2V" \
     -synthesis "lse"
+prj_set_strategy_value -strategy Strategy1 par_place_iterator=3
+prj_set_strategy_value -strategy Strategy1 partrce_endpoint_number=100
 
 prj_add_source [file join $rtl gpt_pkg.sv]
 foreach m {synchronizer reset_gen spi_slave cmd_decoder prog_mem
