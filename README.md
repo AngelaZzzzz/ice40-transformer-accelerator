@@ -1,86 +1,216 @@
-# ice40-transformer-accelerator
+# iCE40 Transformer Accelerator
 
-E155 final project: a 2-layer character-level transformer running on an iCE40UP5K, with an STM32L432KC host, PS/2 keyboard input and VGA text output.
+E155 (Microprocessor-Based Systems, Harvey Mudd College) final project by
+Angela Zheng and Zachary Wood.
+
+An iCE40UP5K FPGA runs a two-layer character-level transformer, adapted from
+Andrej Karpathy's microgpt, that generates names. You type the start of a name
+on a PS/2 keyboard and press Enter; an STM32L432KC microcontroller sends the
+letters to the FPGA over SPI, samples each next letter from the 27 scores the
+FPGA returns, and the FPGA draws the result on a VGA monitor (typed letters in
+white, generated letters in green).
+
+Project report: <https://angelazzzzz.github.io/ice40-transformer-accelerator>
 
 ![System block diagram](system_block_diagram.png)
 
-## Layout
+## How it works
 
-| Path | Contents | Owner |
+- **FPGA, transformer vector processor (48 MHz):** a sequencer runs a
+  54-instruction program per letter (embedding, matrix-vector products,
+  RMSNorm, attention with a K/V cache, softmax, MLP) on dedicated execution
+  units. The matrix-vector engine has 8 multiply-accumulate lanes on the
+  sysDSP blocks, fed 8 weights per cycle from SPRAM. All arithmetic is
+  fixed-point and bit-exact with the Python integer model.
+- **FPGA, VGA text controller (25.125 MHz):** 640 x 480 at 60 Hz, a 40 x 15
+  grid of 8 x 16 glyphs drawn at 2x, with a scroll register.
+- **MCU host (80 MHz):** loads the weights and program into the FPGA at
+  power-up, decodes the PS/2 keyboard with interrupts, runs the generation
+  loop (softmax in floating point, sampling with the hardware RNG) and writes
+  characters to the FPGA's text buffer.
+
+The interface between the two halves (instruction set, memory maps, SPI
+commands, pins) is specified in [`docs/interface_spec.md`](docs/interface_spec.md),
+which is authoritative.
+
+## Repository layout
+
+| Path | Contents | Author |
 |---|---|---|
-| `docs/interface_spec.md` | interface contract between both halves (authoritative) | both |
-| `fpga/rtl/gpt_pkg.sv` | shared constants, instruction format | Zach |
-| `fpga/rtl/gpt_top.sv` | top-level wiring | shared |
-| `fpga/rtl/spi_test_top.sv` | SPI hardware bring-up top | Zach |
-| `fpga/rtl/exec/` | MAC lanes, MATVEC, requantize, vecop, KVSTORE | Angela |
-| `fpga/rtl/mem/` | SPRAM wrapper, vector registers, score buffer | Angela |
-| `fpga/rtl/ctrl/` | SPI slave, command decoder, sequencer, RMSNorm, softmax | Zach |
-| `fpga/rtl/vga/` | VGA timing, text buffer, font ROM, renderer | Angela |
-| `fpga/ip/` | Radiant IP Catalog output (PLL) | |
-| `fpga/mem/` | ROM contents (font, lookup tables) | |
-| `fpga/constraints/` | pin constraints (`.pdc`) | |
-| `fpga/sim/tb/` | testbenches | |
-| `fpga/sim/models/` | simulation-only models of Lattice primitives | |
-| `fpga/syn/` | Radiant command-line build scripts | |
-| `fpga/syn/feasibility/` | feasibility synthesis top | Angela |
-| `fpga/syn/gpt_top/` | Radiant build of `gpt_top` (demo, or bring-up with `GPT_BUILD=bringup`) | Zach |
-| `model/` | training, bit-exact reference model, assembler | Zach |
-| `model/golden/` | small Python models of single instructions | Angela |
-| `mcu/` | MCU firmware | both |
-| `tools/` | helper scripts | |
-| `website/` | project report website (Quarto, published to GitHub Pages) | both |
-| `tools/make_bringup.py` | bring-up memory images and `mcu/src/bringup_data.h` | Zach |
+| [`docs/interface_spec.md`](docs/interface_spec.md) | Interface contract between the FPGA and MCU halves | both |
+| [`docs/workflow_diagram.svg`](docs/workflow_diagram.svg) | Model-to-hardware workflow | |
+| **FPGA** | | |
+| [`fpga/rtl/gpt_top.sv`](fpga/rtl/gpt_top.sv) | Top level: clocks, reset, SPI, processor and VGA wiring | both |
+| [`fpga/rtl/gpt_pkg.sv`](fpga/rtl/gpt_pkg.sv) | Shared constants and the instruction format | Zach |
+| [`fpga/rtl/ctrl/`](fpga/rtl/ctrl) | SPI slave, command decoder, sequencer, program memory, reset, lookup-table ROMs (Zach); RMSNorm and softmax units (Angela) | both |
+| [`fpga/rtl/exec/`](fpga/rtl/exec) | MAC lanes, matrix-vector engine, requantizer, element-wise unit (vecop), K/V cache writer | Angela |
+| [`fpga/rtl/mem/`](fpga/rtl/mem) | SPRAM wrapper, vector register file, score buffer | Angela |
+| [`fpga/rtl/vga/`](fpga/rtl/vga) | PLL, VGA timing, text buffer, font ROM, renderer, scroll clock crossing | Angela |
+| [`fpga/rtl/spi_test_top.sv`](fpga/rtl/spi_test_top.sv) | Standalone SPI hardware test top | Zach |
+| [`fpga/constraints/`](fpga/constraints) | Pin constraints (`.pdc`) | |
+| [`fpga/mem/`](fpga/mem) | ROM and preload images: font, exp/reciprocal/rsqrt tables, bring-up data | |
+| [`fpga/sim/tb/`](fpga/sim/tb) | Self-checking testbenches, one per module (`<module>_tb.sv`) | both |
+| [`fpga/sim/models/`](fpga/sim/models) | Simulation models of Lattice primitives (HSOSC, PLL_B, SP256K, pmi_dsp) and an SPI master | |
+| [`fpga/sim/README.md`](fpga/sim/README.md) | Test vectors, memory-file formats and the command to run each testbench | |
+| [`fpga/syn/gpt_top/`](fpga/syn/gpt_top) | Radiant build script for the full design (demo, or bring-up with `GPT_BUILD=bringup`) | Zach |
+| [`fpga/syn/vga_demo/`](fpga/syn/vga_demo) | Standalone VGA demo build | both |
+| [`fpga/syn/feasibility/`](fpga/syn/feasibility) | Early synthesis of the matrix-vector datapath, with its reports | Angela |
+| **MCU** | | |
+| [`mcu/src/`](mcu/src) | Firmware: `main.c` (mode select and application loop), `fpga.c` (SPI commands), `model_load.c`, `generate.c`, `sample.c`, `ps2.c`, `ps2_decode.c`, `display.c`, `bringup.c` | both |
+| [`mcu/src/model_weights.h`](mcu/src/model_weights.h) | Model weights and program for the MCU's flash (generated) | |
+| [`mcu/lib/`](mcu/lib) | STM32L432KC device drivers from the E155 labs (GPIO, RCC, SPI, TIM, EXTI, USART, FLASH) | |
+| [`mcu/test/`](mcu/test) | Host-side unit tests for the PS/2 decoder, sampling and display logic | both |
+| [`mcu/segger_project/`](mcu/segger_project) | SEGGER Embedded Studio project | Zach |
+| **Model and tools** | | |
+| [`model/`](model) | Training (`train.py`), float model (`model.py`), bit-exact integer model (`ref_int.py`), quantization, lookup tables, assembler and instruction-set simulator, `export.py` for every generated file | Zach |
+| [`model/tests/`](model/tests) | pytest tests of the models, tables and instruction set | Zach |
+| [`model/out/`](model/out) | Trained float weights and the program listing | |
+| [`tools/`](tools) | Scripts that write the font ROM, the VGA demo screen and the bring-up data | both |
+| [`website/`](website) | Project report website (Quarto, published to GitHub Pages) | both |
 
-Generated files (test vectors, `spram.mem`, `prog.mem`, build output) are not committed; see `.gitignore`.
+Generated files (test vectors, `fpga/mem/spram.mem`, `fpga/mem/prog.mem`,
+build and simulation output) are not committed; see [`.gitignore`](.gitignore).
+The files the hardware needs (`mcu/src/model_weights.h`, the bring-up images
+and the lookup tables) are committed, so the hardware can be built without
+Python.
 
-## Building and running the demo
+## Hardware
 
-### 1. Python (model and generated files)
+- UPduino v3.1 (iCE40UP5K), with the OSC jumper (R16) connecting the 12 MHz
+  oscillator to pin 20
+- NUCLEO-L432KC
+- PS/2 keyboard on a mini-DIN-6 breakout, with 4.7 kOhm pull-ups to 5 V
+- VGA monitor through an HD15 connector, with 270 Ohm resistors on red,
+  green and blue
 
-From `model/`, after `pip install -r requirements.txt`:
+Pins are listed in sections 7 and 8 of
+[`docs/interface_spec.md`](docs/interface_spec.md); the wiring schematic is
+[`website/images/system_schematic.png`](website/images/system_schematic.png).
 
-```
+## Building and running
+
+### 1. Model and generated files (Python 3)
+
+```sh
+cd model
+pip install -r requirements.txt
 python train.py      # only to retrain; writes out/float.pt (committed)
 python export.py     # memory images, mcu/src/model_weights.h, test vectors
-python check.py      # optional: losses, shift table, ref_int vs isa_sim
+python check.py      # optional: float vs integer loss, ref_int vs isa_sim
 pytest tests         # optional
 ```
 
-`mcu/src/model_weights.h` is committed, so the demo firmware builds without Python unless the model is retrained. `export.py` is needed for simulation (`fpga/mem/spram.mem`, `fpga/mem/prog.mem` and `fpga/sim/vectors/` are gitignored); see `fpga/sim/README.md`. The bring-up build also needs `python tools/make_bringup.py` (from the repository root) after a retrain; its outputs are committed.
+`mcu/src/model_weights.h` is committed, so the firmware builds without
+Python unless the model is retrained. `export.py` is needed for simulation
+(`fpga/mem/spram.mem`, `fpga/mem/prog.mem` and `fpga/sim/vectors/` are
+gitignored). After a retrain, the bring-up build also needs
+`python tools/make_bringup.py` (from the repository root); its outputs are
+committed.
 
-### 2. FPGA bitstream (Radiant)
+### 2. Simulation (Icarus Verilog)
 
+Each testbench prints `TEST PASSED` or `TEST FAILED`. The compile command for
+every testbench, and the test vectors they read, are in
+[`fpga/sim/README.md`](fpga/sim/README.md). For example, from `fpga/`:
+
+```sh
+iverilog -g2012 -o gpt_top_tb.vvp rtl/gpt_pkg.sv sim/tb/gpt_top_tb.sv     rtl/gpt_top.sv rtl/ctrl/*.sv rtl/exec/*.sv rtl/mem/*.sv rtl/vga/*.sv     sim/models/HSOSC.sv sim/models/PLL_B.sv sim/models/SP256K.sv     sim/models/pmi_dsp.sv sim/models/spi_master_bfm.sv
+cd mem && vvp -n ../gpt_top_tb.vvp
 ```
+
+Testbenches that read memory files run `vvp` from `fpga/mem`.
+
+### 3. FPGA bitstream (Lattice Radiant)
+
+```sh
 radiantc fpga/syn/gpt_top/build.tcl                     # demo
 GPT_BUILD=bringup radiantc fpga/syn/gpt_top/build.tcl   # bring-up (bash)
 ```
 
-In PowerShell, set `$env:GPT_BUILD = "bringup"` before the bring-up build and remove it (`Remove-Item Env:GPT_BUILD`) before the demo build. The demo build has no preloads: the MCU writes the weights and program over SPI at power-up. The bring-up build preloads the vector registers and the power-up screen for the MCU bring-up test. Outputs:
+In PowerShell, set `$env:GPT_BUILD = "bringup"` before the bring-up build
+and remove it (`Remove-Item Env:GPT_BUILD`) before the demo build. Where
+`radiantc` is blocked (lab machines), open the Radiant GUI, then
+View > TCL Console, and run `source <repo>/fpga/syn/gpt_top/build.tcl`
+(for the bring-up build, first `set ::env(GPT_BUILD) bringup`; before the
+next demo build, `unset ::env(GPT_BUILD)`).
+
+The demo build has no preloads: the MCU writes the weights and program over
+SPI at power-up. The bring-up build preloads the vector registers and the
+power-up screen for the MCU bring-up test.
 
 | Build | Bitstream |
 |---|---|
 | demo | `fpga/syn/gpt_top/build/demo/impl_1/gpt_top_impl_1.bin` |
 | bring-up | `fpga/syn/gpt_top/build/bringup/impl_1/gpt_top_impl_1.bin` |
 
-Program the demo `.bin` into the UPduino flash.
+The resource (`.mrp`) and timing (`.twr`) reports are in the same folder.
+Program the demo `.bin` into the UPduino flash with Radiant Programmer.
 
-### 3. MCU firmware (SEGGER Embedded Studio)
+### 4. MCU firmware (SEGGER Embedded Studio)
 
-Open `mcu/segger_project/E155_Final_Project.emProject` and build. `MODE` in `mcu/src/main.c` defaults to `MODE_APP`, the demo; define `MODE` as 1, 2 or 3 for the SPI, PS/2 or bring-up test (the bring-up test needs the bring-up bitstream).
+Open `mcu/segger_project/E155_Final_Project.emProject`, build, and download
+to the Nucleo. `MODE` in `mcu/src/main.c` selects the program:
 
-For per-word timing over the debug console, add `TIMING_REPORT` to the project's Preprocessor Definitions option (Code, Preprocessor) in the configuration being built. After each word the firmware then prints the FPGA compute time per letter (min, mean and max, from the end of the RUN command to DONE), the time from Enter to the finished name in the text buffer, and the word length. Nothing extra appears on the VGA screen. From the command line (from `mcu/segger_project/`; `emBuild.exe` is in the `bin` folder of the SEGGER Embedded Studio installation):
+| `MODE` | Purpose |
+|---|---|
+| `MODE_APP` (0, default) | The demo: type a prefix, press Enter to generate a name |
+| `MODE_SPI_TEST` (1) | SPI link test |
+| `MODE_PS2_TEST` (2) | Prints decoded keys to the debug terminal |
+| `MODE_BRINGUP` (3) | Hardware bring-up: loads and verifies the weights, runs the output layer on the FPGA and compares the scores with the Python model (needs the bring-up bitstream) |
 
-```
+For per-word timing over the debug console, add `TIMING_REPORT` to the
+project's Preprocessor Definitions option (Code, Preprocessor) in the
+configuration being built. After each word the firmware then prints the
+FPGA compute time per letter (min, mean and max, from the end of the RUN
+command to DONE), the time from Enter to the finished name in the text
+buffer, and the word length. Nothing extra appears on the VGA screen. From
+the command line (from `mcu/segger_project/`; `emBuild.exe` is in the `bin`
+folder of the SEGGER Embedded Studio installation):
+
+```sh
 emBuild -config Debug E155_Final_Project.emProject
 emBuild -config Debug -property "c_preprocessor_definitions=ARM_MATH_CM4;STM32L432xx;__STM32L432_SUBFAMILY;__STM32L4XX_FAMILY;TIMING_REPORT" E155_Final_Project.emProject
 ```
 
-The `-property` option replaces the project's definitions, so the list repeats them.
+The `-property` option replaces the project's definitions, so the list
+repeats them.
 
-### 4. Power-up order
+Host-side MCU tests build with any C99 compiler, for example:
+
+```sh
+gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/display_test.c     mcu/src/display.c -o display_test && ./display_test
+```
+
+### 5. Power-up order
 
 1. Power the UPduino and let it configure from flash.
-2. Start the MCU (power, or press its reset button). It loads the weights and program over SPI and reads the weights back, retrying every 100 ms for about 2 s. If they never match, it prints the failure on the debug console and stops; press the MCU reset once the FPGA is configured.
+2. Start the MCU (power, or press its reset button). It loads the weights
+   and program over SPI and reads the weights back, retrying every 100 ms
+   for about 2 s. If they never match, it prints the failure on the debug
+   console and stops; press the MCU reset once the FPGA is configured.
 3. Type a prefix on the PS/2 keyboard and press Enter.
 
-The FPGA reset button does not clear the weights or the program, but reconfiguring the FPGA (power cycle or reprogramming) does: reset the MCU afterwards so it loads the model again.
+The FPGA reset button does not clear the weights or the program, but
+reconfiguring the FPGA (power cycle or reprogramming) does: reset the MCU
+afterwards so it loads the model again.
+
+## Code conventions
+
+- Every source file starts with a header naming the file or module and
+  describing its purpose; each SystemVerilog module has a matching
+  self-checking testbench `<module>_tb.sv`.
+- SystemVerilog: `always_ff` / `always_comb`, synchronous active-high reset,
+  4-space indentation, lines of at most 80 characters, every port declared
+  in the module header. Shared buses follow the OR-bus rule of the interface
+  spec: every unit drives 0 when idle.
+- Generated files are written only by scripts in `model/` and `tools/`, never
+  edited by hand.
+
+## References
+
+See the [References](https://angelazzzzz.github.io/ice40-transformer-accelerator/team.html)
+page of the project report.
+
+## License
+
+Apache 2.0; see [`LICENSE`](LICENSE).
