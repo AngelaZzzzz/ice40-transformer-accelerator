@@ -2,53 +2,145 @@
 title: "iCE40 Transformer Accelerator"
 subtitle: "A character-level transformer that generates names, running on a 5,280-LUT FPGA"
 author: "Angela Zheng and Zachary Wood"
+toc: false
 ---
-
-<!-- TODO: hero photo of the finished design -->
 
 ## Abstract
 
-<!-- TODO: one paragraph. What the system does (type a prefix on a PS/2
-keyboard, the FPGA finishes the name on a VGA monitor), how (2-layer int8
-transformer on the iCE40UP5K, STM32L432KC host over SPI), and the headline
-results (bit-exact with the Python model on hardware, speed, resources). -->
+We built a text generator in which an iCE40UP5K FPGA runs a two-layer
+character-level transformer based on Andrej Karpathy's microgpt. A user
+types the start of a name on a PS/2 keyboard and presses Enter; the
+system completes the name on a VGA monitor with no perceptible delay.
+An STM32L432KC microcontroller loads the model into the FPGA at
+power-up, sends the letters over SPI, and samples each next letter from
+the scores the FPGA returns. On the FPGA, a sequencer runs the model as
+a program of vector instructions on eight multiply-accumulate lanes,
+and a VGA text controller draws typed letters in white and generated
+letters in green.
 
-::: {.callout-note}
-## To do
-Abstract.
+<!-- TODO: add the headline results (bit-exact with the Python model on
+hardware, time per letter, resource use) -->
+
+## Demo
+
+::: {.media-grid}
+
+::: {.media-item}
+<!-- TODO: replace the placeholder with the photo, e.g.
+![](images/setup.jpg){fig-alt="The finished system"} -->
+<div class="media-placeholder"><i class="bi bi-camera"></i>Photo of the
+finished design</div>
+
+[Photo]{.media-label}
 :::
 
-## Demo video
+::: {.media-item}
+<!-- TODO: replace the placeholder with the video from the course Google
+Drive folder (titled Zheng_Wood_<VideoName>). In Drive: Share -> anyone
+with the link, then copy the file ID into:
+<div class="video-frame"><iframe
+src="https://drive.google.com/file/d/FILE_ID/preview"
+allow="autoplay" allowfullscreen></iframe></div> -->
+<div class="media-placeholder"><i class="bi bi-play-circle"></i>Demo
+video</div>
 
-<!-- TODO: link to the video in the course Google Drive folder, titled
-Zheng_Wood_<VideoName> -->
+[Video]{.media-label}
+:::
 
-::: {.callout-note}
-## To do
-Demo video link.
 :::
 
 ## System at a glance
 
 ![System block diagram](images/system_block_diagram.png){#fig-block}
 
-<!-- TODO: two or three sentences walking through the diagram -->
+The MCU reads the keyboard and sends each letter to the FPGA over SPI.
+The FPGA runs the transformer and returns 27 scores, one per letter
+plus the end-of-word symbol. The MCU samples the next letter from those
+scores and writes it to the FPGA's text buffer, which the VGA
+controller draws on the monitor.
 
-## Photos
+## Specifications
 
-<!-- TODO: photos of the finished design (overall setup, breadboard
-close-up, monitor showing a generated name) -->
+- The VGA monitor displays text with no visible flicker.
+- Letters typed on the keyboard appear on the display as they are
+  typed, up to the model's maximum word length.
+- At power-up, the MCU loads the model into the FPGA without user
+  intervention.
+- Pressing Enter generates a complete word that begins with the typed
+  prefix and displays it on the next line. An empty prefix generates a
+  word from scratch.
+- The typed prefix and the generated letters are shown in different
+  colors.
+- There is no perceptible delay between pressing Enter and the word
+  appearing.
+- Each generated word ends when the model produces its end-of-word
+  symbol or reaches the maximum word length, whichever comes first.
+- Pressing Enter repeatedly with the same prefix produces different
+  words.
+- When the display is full, earlier words scroll off the top so that
+  the newest word is visible.
+- For a set of test prefixes, the output scores the FPGA computes match
+  the reference model exactly, in simulation and on hardware.
 
-::: {.callout-note}
-## To do
-Photos of the finished design.
-:::
+See [Results](results.qmd) for which specifications were met.
 
-## Where to go next
+## Explore the report
 
-- [System](system.qmd): block diagram, schematics and the new hardware
-- [FPGA design](fpga.qmd) and [MCU design](mcu.qmd)
-- [Results](results.qmd) and the [bill of materials](bom.qmd)
-- [Guides](guides.qmd): techniques future E155 students can reuse
-- [Team](team.qmd): bios, acknowledgements and references
-- [Source code on GitHub](https://github.com/AngelaZzzzz/ice40-transformer-accelerator)
+```{=html}
+<div class="nav-cards">
+  <a class="nav-card" href="system.qmd">
+    <i class="bi bi-diagram-3"></i>
+    <span class="nav-card-title">Block Diagram &amp; Schematics</span>
+    <span class="nav-card-text">How the MCU, FPGA, keyboard and monitor
+      connect</span>
+  </a>
+  <a class="nav-card" href="system.qmd#new-hardware">
+    <i class="bi bi-keyboard"></i>
+    <span class="nav-card-title">New Hardware</span>
+    <span class="nav-card-text">VGA, PS/2, sysDSP, SPRAM, PLL and the
+      RNG</span>
+  </a>
+  <a class="nav-card" href="fpga.qmd">
+    <i class="bi bi-cpu"></i>
+    <span class="nav-card-title">FPGA Design</span>
+    <span class="nav-card-text">The vector processor, its instruction set
+      and the VGA display</span>
+  </a>
+  <a class="nav-card" href="mcu.qmd">
+    <i class="bi bi-motherboard"></i>
+    <span class="nav-card-title">MCU Design</span>
+    <span class="nav-card-text">Model loading, keyboard, sampling and the
+      screen</span>
+  </a>
+  <a class="nav-card" href="results.qmd">
+    <i class="bi bi-graph-up"></i>
+    <span class="nav-card-title">Results</span>
+    <span class="nav-card-text">Correctness, speed, resources and sample
+      names</span>
+  </a>
+  <a class="nav-card" href="bom.qmd">
+    <i class="bi bi-receipt"></i>
+    <span class="nav-card-title">BOM (Bill of Materials)</span>
+    <span class="nav-card-text">Parts beyond the E155 kit, with
+      costs</span>
+  </a>
+  <a class="nav-card" href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator">
+    <i class="bi bi-github"></i>
+    <span class="nav-card-title">Source Code</span>
+    <span class="nav-card-text">Commented SystemVerilog, C and Python, with
+      a README</span>
+  </a>
+  <a class="nav-card" href="team.qmd">
+    <i class="bi bi-journal-text"></i>
+    <span class="nav-card-title">References</span>
+    <span class="nav-card-text">Sources, acknowledgements and team
+      bios</span>
+  </a>
+  <a class="nav-card" href="guides.qmd">
+    <i class="bi bi-lightbulb"></i>
+    <span class="nav-card-title">Guides</span>
+    <span class="nav-card-text">Techniques future E155 students can
+      reuse</span>
+  </a>
+</div>
+```

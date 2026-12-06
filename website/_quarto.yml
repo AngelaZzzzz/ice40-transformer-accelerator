@@ -12,24 +12,24 @@ website:
   repo-url: https://github.com/AngelaZzzzz/ice40-transformer-accelerator
   navbar:
     title: "iCE40 Transformer Accelerator"
-    collapse-below: lg
+    collapse-below: xl
     left:
       - href: index.qmd
         text: Home
       - href: system.qmd
-        text: System
+        text: Block Diagram & Schematics
       - href: fpga.qmd
-        text: FPGA
+        text: FPGA Design
       - href: mcu.qmd
-        text: MCU
+        text: MCU Design
       - href: results.qmd
         text: Results
       - href: bom.qmd
-        text: BOM
+        text: BOM (Bill of Materials)
       - href: guides.qmd
         text: Guides
       - href: team.qmd
-        text: Team
+        text: References
     right:
       - icon: github
         href: https://github.com/AngelaZzzzz/ice40-transformer-accelerator

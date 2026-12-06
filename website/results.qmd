@@ -5,22 +5,55 @@ subtitle: "What works, measured"
 
 ## Summary
 
-<!-- TODO: what was demonstrated -->
+<!-- TODO: what was demonstrated, and which specifications on the home
+page were met -->
 
 ## Correctness
 
-<!-- TODO: bit-exact scores against the Python integer model on hardware
-(bring-up test); simulation results; quantization loss (float vs int) -->
+- **Quantization:** the integer model, which matches the hardware bit
+  for bit, has a validation loss of 1.977 nats per letter, against
+  1.975 for the floating-point model.
+- **Instruction-set simulator:** a Python simulator of the processor's
+  instruction set produces the same scores as the integer model on 200
+  of 200 validation words.
+- **Hardware:** in the bring-up test, all 27 scores the FPGA computed
+  matched the Python integer model exactly, and every weight read back
+  from SPRAM matched what the MCU wrote.
+
+<!-- TODO: simulation results of the testbenches; scores on hardware
+for the full program -->
 
 ## Speed
 
-<!-- TODO: cycles and time per letter at 48 MHz, compared with running
-the same model on the MCU -->
+Estimated cycles per letter at 48 MHz:
+
+| Part | Cycles |
+|---|---|
+| Multiply-accumulates: (12Ld² + Vd + 2LTd) / 8 lanes = 104,128 / 8 | 13,016 |
+| 5 RMSNorms × 128 | 640 |
+| 8 softmaxes (4 heads × 2 layers) × 50 | 400 |
+| ~70 instructions × ~16 cycles of start-up and drain | 1,120 |
+| **Total** | **~15,200 cycles = 0.32 ms** |
+
+A 15-letter word therefore needs about 5 ms of computation, which a
+user can't notice. About 85% of the cycles are multiply-accumulates.
+For comparison, gateGPT runs a model 12 times smaller (8,664
+parameters) in 14.5 to 18.6 µs per letter, but its multipliers are idle
+85 to 88% of the time. We run a larger model on a device with 13 times
+fewer logic elements and 8 times fewer DSP blocks, at about 20 times
+the latency.
+
+<!-- TODO: measured time per letter on hardware -->
 
 ## FPGA resources and timing
 
+The matrix-vector datapath alone, which does nearly all of the
+arithmetic, uses 1,309 of 5,280 LUTs (25%) and 631 flip-flops (12%),
+along with all 8 DSP blocks and all 4 SPRAM blocks. It meets 48 MHz
+with no setup or hold violations.
+
 <!-- TODO: LUT, register, EBR, SPRAM and DSP usage and maximum frequency
-from the Radiant reports -->
+of the complete design from the Radiant reports -->
 
 ## Sample output
 
@@ -28,5 +61,6 @@ from the Radiant reports -->
 
 ::: {.callout-note}
 ## To do
-All sections above.
+Summary, complete-design resources and timing, measured speed and
+sample output.
 :::

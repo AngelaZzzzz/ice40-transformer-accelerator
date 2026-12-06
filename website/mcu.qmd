@@ -5,26 +5,53 @@ subtitle: "Firmware on the STM32L432KC"
 
 ## Overview
 
-<!-- TODO: firmware structure (mcu/src) and the main loop in main.c:
-modes APP, SPI_TEST, PS2_TEST, BRINGUP -->
+The MCU runs at 80 MHz. It stores the model's weights and program in
+flash, loads them into the FPGA at power-up, reads the keyboard,
+samples each generated letter and manages the text on the screen.
+`main.c` selects one of four modes: the application, an SPI test, a
+PS/2 test and the hardware bring-up test.
+
+| File | Purpose |
+|---|---|
+| `main.c` | Sets the 80 MHz clock and selects the mode |
+| `fpga.c` | One function per SPI command |
+| `ps2.c`, `ps2_decode.c` | Clock-edge interrupt; decodes frames into keys |
+| `model_load.c` | Loads the weights and program over SPI |
+| `generate.c`, `sample.c` | Generates a word; softmax over the 27 scores and sampling with the RNG |
+| `display.c` | Tracks the write position and colors; scrolls |
+| `bringup.c` | Hardware bring-up test |
 
 ## SPI link to the FPGA
 
-<!-- TODO: command set (docs/interface_spec.md section 7), DONE line,
-model loading over SPI -->
+The MCU is the SPI master in mode 0 at 5 MHz (80 MHz / 16), with chip
+select driven in software. The FPGA raises a separate DONE line when a
+letter's program finishes. The command set (writing and reading SPRAM,
+writing the program, running a letter, reading the scores, writing
+characters and scrolling) is in section 7 of `docs/interface_spec.md`.
 
 ## PS/2 keyboard
 
-<!-- TODO: EXTI on the clock line, timer timestamps, frame and scan code
-decoding -->
+An EXTI interrupt fires on each falling edge of the keyboard clock and
+reads one data bit; TIM2, free-running at 1 MHz, timestamps the edges.
+Decoded keys go into a ring buffer that the main loop reads.
+
+<!-- TODO: frame and scan code decoding -->
 
 ## Generation and sampling
 
-<!-- TODO: per-letter loop, reading scores, temperature sampling -->
+To generate a word, the MCU sends the prefix one letter at a time,
+then repeatedly reads the 27 scores, applies softmax in floating point
+and samples the next letter using the hardware RNG. It stops at the
+end-of-word symbol or the maximum word length of 15 letters.
+
+<!-- TODO: temperature -->
 
 ## VGA text output
 
-<!-- TODO: display.c: cursor, scrolling through the 15-row text buffer -->
+`display.c` keeps a cursor on the 40 × 15 grid, writes typed letters in
+white and generated letters in green, and when the screen is full
+scrolls by clearing the top row and moving the FPGA's scroll register,
+so the text buffer is used as a ring.
 
 ## Testing
 
@@ -32,5 +59,5 @@ decoding -->
 
 ::: {.callout-note}
 ## To do
-All sections above.
+PS/2 decoding, sampling temperature and testing.
 :::

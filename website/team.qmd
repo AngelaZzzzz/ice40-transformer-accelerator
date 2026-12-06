@@ -1,7 +1,37 @@
 ---
-title: "Team"
-subtitle: "Bios, acknowledgements and references"
+title: "References"
+subtitle: "References, acknowledgements and team bios"
 ---
+
+## References
+
+1. A. Karpathy, "microgpt," GitHub Gist, 2026.
+   <https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95>
+   (the model and training loop we adapted)
+2. A. Karpathy, "names.txt," makemore.
+   <https://github.com/karpathy/makemore/blob/master/names.txt>
+   (training data)
+3. J. Kaplan et al., "Scaling Laws for Neural Language Models,"
+   arXiv:2001.08361, 2020, Table 1 (parameter and compute counts).
+   <https://arxiv.org/abs/2001.08361>
+4. fguzman82, "gateGPT," GitHub. <https://github.com/fguzman82/gateGPT>
+   (microgpt in Verilog on a Virtex-5, our point of comparison)
+5. Lattice Semiconductor, *iCE40 UltraPlus Family Data Sheet*,
+   FPGA-DS-02008.
+   <https://www.latticesemi.com/Products/FPGAandCPLD/iCE40UltraPlus>
+6. STMicroelectronics, *STM32L432KC Datasheet*, DS11451.
+   <https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html>
+7. STMicroelectronics, *RM0394 Reference Manual: STM32L41xxx/42xxx/43xxx/44xxx/45xxx/46xxx*.
+   <https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html#documentation>
+8. "VGA Signal 640 x 480 @ 60 Hz Industry standard timing," TinyVGA.
+   <http://tinyvga.com/vga-timing/640x480@60Hz>
+9. viznut, "unscii" (public-domain bitmap font). <http://viznut.fi/unscii/>
+
+<!-- TODO: PS/2 protocol source; any other sources used -->
+
+## Acknowledgements
+
+<!-- TODO -->
 
 ## Team
 
@@ -13,17 +43,7 @@ subtitle: "Bios, acknowledgements and references"
 
 <!-- TODO: bio and photo -->
 
-## Acknowledgements
-
-<!-- TODO -->
-
-## References
-
-<!-- TODO: iCE40UP5K and SP256K/MAC16 datasheets, STM32L432KC reference
-manual, VGA timing source, PS/2 protocol source, font source (unscii by
-viznut, public domain), training dataset, transformer papers -->
-
 ::: {.callout-note}
 ## To do
-Bios, acknowledgements and references.
+PS/2 protocol reference, acknowledgements and bios.
 :::

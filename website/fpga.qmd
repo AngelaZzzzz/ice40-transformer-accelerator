@@ -5,34 +5,119 @@ subtitle: "The accelerator, its instruction set and the VGA text display on the 
 
 ## Overview
 
-<!-- TODO: block diagram of gpt_top (fpga/rtl/gpt_top.sv) and a short
-tour: SPI slave and command decoder, sequencer and program memory,
-execution units, memories, VGA -->
+The FPGA holds two independent subsystems: a transformer vector
+processor at 48 MHz, clocked by the iCE40's internal oscillator, and a
+VGA text controller at 25.125 MHz, clocked by a PLL on the UPduino's
+12 MHz oscillator. An SPI slave and command decoder connect both to the
+MCU.
+
+<!-- TODO: block diagram of gpt_top (fpga/rtl/gpt_top.sv) -->
+
+## The model
+
+| Parameter | Value |
+|---|---|
+| Layers | 2 |
+| Width d | 64 |
+| Attention heads | 4, of width 16 |
+| MLP width | 256 (4d) |
+| Context length T | 16 letters |
+| Vocabulary V | 27 symbols (26 letters + start/end) |
+| Weights and K/V cache entries | 8-bit |
+| Activations | 16-bit |
+| Accumulators | 32-bit |
+
+The model has 12Ld² + (2V + T)d = 102,784 weights, counted as in
+Kaplan et al., Table 1, plus V·d for an output layer separate from the
+letter embedding, as in microgpt.
 
 ## Instruction set
 
-<!-- TODO: summary table of the 9 opcodes from docs/interface_spec.md
-section 3, and the per-letter program -->
+A sequencer fetches coarse-grained vector instructions from a
+256 × 48-bit program memory and dispatches each one to an execution
+unit, which pulses done when it finishes. The program for one letter is
+54 instructions.
+
+| Opcode | Instruction | Unit |
+|---|---|---|
+| 0 | HALT | sequencer |
+| 1 | EMBED | vecop |
+| 2 | MATVEC | matrix-vector engine |
+| 3 | KVSTORE | kv_store |
+| 4 | VADD | vecop |
+| 5 | VMUL | vecop |
+| 6 | VRELU | vecop |
+| 7 | RMSNORM | rmsnorm_unit |
+| 8 | SOFTMAX | softmax_unit |
+
+Each instruction holds a 4-bit opcode, 7-bit source and destination
+vector-register addresses (in units of 8 words), a 14-bit SPRAM row,
+row and column counts, a 4-bit requantization shift and 2 flag bits.
+When the MCU sends a letter, the program passes once through every
+layer, caches that letter's attention keys and values, writes the 27
+output scores to the score buffer and raises DONE. The full encoding is
+in section 3 of `docs/interface_spec.md`.
 
 ## Execution units
 
 ### Matrix-vector engine
 
-<!-- TODO: 8 MAC lanes on the sysDSP blocks, 64-bit SPRAM words,
-requantizer, lane-0 sharing -->
+Eight lanes, each a sysDSP block, compute eight rows of a matrix-vector
+product at once. Every cycle the lanes share one 16-bit activation
+while each reads its own 8-bit weight from one 64-bit SPRAM word. Each
+lane accumulates in 32 bits; the longest sum, 256 terms, fits easily. A
+requantizer rounds, shifts and saturates the results back to 16 bits.
+The RMSNorm and softmax units borrow lane 0 for their multiplies.
+
+<!-- TODO: requantizer details, lane-0 sharing -->
 
 ### Element-wise unit (vecop) and KV store
 
+<!-- TODO: EMBED, VADD, VMUL, VRELU; how kv_store writes K and V rows
+into the SPRAM cache -->
+
 ### RMSNorm and softmax
+
+Both are fixed-point and bit-exact with the integer reference model.
+They use 256-entry lookup tables with power-of-two scaling in place of
+square roots, exponentials and division. Against floating point, this
+costs only 0.002 nats of validation loss.
+
+<!-- TODO: steps of each unit, cycle counts -->
 
 ## Memories
 
-<!-- TODO: SPRAM map, vector register file, score buffer -->
+| Memory | Size | Contents |
+|---|---|---|
+| SPRAM | 4 × 256 Kb = 128 KB, as 64-bit words | 102,784 B of weights + 4,096 B of K/V cache (82% full) |
+| Vector registers | 1,024 × 16 bits, 8 EBR (copied for two read ports) | activations |
+| Program memory | 256 × 48 bits, 3 EBR | the 54-instruction program |
+| Lookup tables | 3 × 256 × 16 bits, 3 EBR | exp, reciprocal, reciprocal square root |
+| Score buffer | 32 × 16 bits, 1 EBR | the 27 output scores |
+| Text buffer | 40 × 15 cells × 8 bits, 2 EBR | characters and color bits |
+| Font ROM | 128 glyphs × 16 rows × 8 bits, 4 EBR | the font |
+
+SPRAM can't be initialized from the bitstream, so the MCU writes the
+weights at power-up. The lookup tables, font and program memory
+contents come from the bitstream.
 
 ## VGA text display
 
-<!-- TODO: PLL, timing generator, text buffer, font ROM, renderer
-pipeline, scroll clock crossing -->
+A timing generator produces 640 × 480 at 60 Hz from the 25.125 MHz
+pixel clock. The renderer looks up each character in the text buffer,
+then its glyph row in the font ROM, and draws each glyph at twice its
+size, white for typed letters and green for generated ones. A scroll
+register, passed from the processor clock domain through a two-flip-flop
+synchronizer and loaded during vertical blanking, sets which buffer row
+appears at the top of the screen.
+
+## Timing closure
+
+The matrix-vector datapath first reached 44.5 MHz. After we pipelined
+the requantizer and duplicated a high-fanout enable signal, it met
+48 MHz with no setup or hold violations (about 0.04 ns of slack).
+
+<!-- TODO: timing of the complete design from the Radiant report -->
 
 ## Verification
 
@@ -41,5 +126,6 @@ model) and a table of testbenches -->
 
 ::: {.callout-note}
 ## To do
-All sections above.
+gpt_top block diagram, vecop and KV store, RMSNorm and softmax details,
+complete-design timing and the verification section.
 :::
