@@ -45,7 +45,7 @@ unit, which pulses done when it finishes. The program for one letter is
 | 2 | MATVEC | matrix-vector engine |
 | 3 | KVSTORE | kv_store |
 | 4 | VADD | vecop |
-| 5 | VMUL | vecop |
+| 5 | VMUL | vecop (a no-op: unused by the program) |
 | 6 | VRELU | vecop |
 | 7 | RMSNORM | rmsnorm_unit |
 | 8 | SOFTMAX | softmax_unit |

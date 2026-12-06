@@ -41,7 +41,7 @@ The sequencer also provides `letter[4:0]` (0 to 26) and `pos[3:0]` (0 to 15). vr
 | MATVEC | 2 | Angela | for g < R/8, l < 8: acc = sum over c < C of vr[8src+c] x S8(base+gC+c, l); y = rq(acc, shift, SAT8); if ALT: score[8g+l] = y, else vr[8dst+8g+l] = y |
 | KVSTORE | 3 | Angela | low bytes of vr[8src+c], c < 64, into the cache at base; ALT = 0 K layout, ALT = 1 V layout (section 4) |
 | VADD | 4 | Angela | for i < C: vr[8dst+i] = sat16(vr[8dst+i] + vr[8src+i]) |
-| VMUL | 5 | Angela | for i < C: vr[8dst+i] = rq(vr[8dst+i] x vr[8src+i], shift, 0); unused by the current program |
+| VMUL | 5 | Angela | for i < C: vr[8dst+i] = rq(vr[8dst+i] x vr[8src+i], shift, 0); unused by the current program, so vecop implements it as a no-op (done, no writes) to save LUTs; isa_sim.py still models it |
 | VRELU | 6 | Angela | for i < C: vr[8dst+i] = max(vr[8src+i], 0); src may equal dst |
 | RMSNORM | 7 | Zach | C elements, src may equal dst; shift = pre-shift a, flags = output offset o; borrows lane 0; exact rule in model/ref_int.py |
 | SOFTMAX | 8 | Zach | in place on C = 16 scores, shift = table index shift k; positions > pos become 0; borrows lane 0; exact rule in model/ref_int.py |
@@ -168,14 +168,14 @@ SPI load and readback happen only while the sequencer is idle; `spram_mem` selec
 ## 6. Sequencer handshake and lane-0 sharing
 
 - The sequencer holds `instr`, `letter`, `pos` stable, pulses `start` one cycle, and waits for `unit_done`. A unit acts only on its own opcodes and pulses `done` one cycle after its last write commits.
-- MATVEC target: one column per cycle per row group, (R/8) x C cycles plus fill; write back one group's 8 results while the next group accumulates.
+- MATVEC target: one column per cycle per row group, (R/8) x C cycles plus fill; issue pauses 8 cycles between row groups while one group's 8 results drain from the lane accumulators, so (R/8) x C + 8 x (R/8 - 1) + about 20 cycles.
 - RMSNORM and SOFTMAX borrow lane 0's MAC16 through `l0_req, l0_a, l0_b, l0_clr, l0_en` (inputs to `matvec_engine`) and `l0_acc` (output). With `l0_clr` and `l0_en`: acc = a x b; with `l0_en` only: acc += a x b. The latency from inputs to `l0_acc` is documented in `mac_lane.sv`.
 
 ## 7. SPI commands
 
 Mode 0, 5 MHz, MSB first. CS low starts a command, CS high ends it. First byte is the opcode; multi-byte fields are MSB first. The FPGA samples CS through a two-flop synchronizer at 48 MHz, so the MCU holds CS low at least 1 us before the first byte and keeps CS high at least 1 us between commands.
 
-Pins (FPGA - MCU): SCK P26 - PA5, MOSI P10 - PB5, MISO P12 - PB4, CS_N P13 - PA11, DONE P27 - PA6; reset button P43 (`rst_n`, pull-up); 12 MHz oscillator `clk_12m` P20 (through the UPduino OSC jumper, R16); LED P42.
+Pins (FPGA - MCU): SCK P26 - PA5, MOSI P10 - PB5, MISO P12 - PB4, CS_N P13 - PA11, DONE P27 - PA6; reset button P43 (`rst_n`, pull-up); 12 MHz oscillator `clk_12m` P20 (through the UPduino OSC jumper, R16).
 
 | Command | Opcode | Bytes after the opcode |
 |---|---|---|
