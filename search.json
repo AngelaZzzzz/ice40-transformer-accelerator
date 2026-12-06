@@ -77,11 +77,11 @@
     "text": "Demo\n\n\n\n\nPhoto of the finished design\n\nPhoto\n\n\n\n\nDemo video\n\nVideo"
   },
   {
-    "objectID": "index.html#explore-the-report",
-    "href": "index.html#explore-the-report",
+    "objectID": "index.html#system-at-a-glance",
+    "href": "index.html#system-at-a-glance",
     "title": "iCE40 Transformer Accelerator",
-    "section": "Explore the report",
-    "text": "Explore the report\n\n  \n    \n    Block Diagram & Schematics\n    How the MCU, FPGA, keyboard and monitor\n      connect\n  \n  \n    \n    New Hardware\n    VGA, PS/2, sysDSP, SPRAM, PLL and the\n      RNG\n  \n  \n    \n    FPGA Design\n    The vector processor, its instruction set\n      and the VGA display\n  \n  \n    \n    MCU Design\n    Model loading, keyboard, sampling and the\n      screen\n  \n  \n    \n    Results\n    Correctness, speed, resources and sample\n      names\n  \n  \n    \n    BOM (Bill of Materials)\n    Parts beyond the E155 kit, with\n      costs\n  \n  \n    \n    Source Code\n    Commented SystemVerilog, C and Python, with\n      a README\n  \n  \n    \n    References\n    Sources, acknowledgements and team\n      bios\n  \n  \n    \n    Guides\n    Techniques future E155 students can\n      reuse"
+    "section": "System at a glance",
+    "text": "System at a glance\n\n\n\n\n\n\nFigure 1: System block diagram\n\n\n\nThe MCU reads the keyboard and sends each letter to the FPGA over SPI. The FPGA runs the transformer and returns 27 scores, one per letter plus the end-of-word symbol. The MCU samples the next letter from those scores and writes it to the FPGA’s text buffer, which the VGA controller draws on the monitor."
   },
   {
     "objectID": "index.html#specifications",
@@ -91,11 +91,11 @@
     "text": "Specifications\n\nThe VGA monitor displays text with no visible flicker.\nLetters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.\nAt power-up, the MCU loads the model into the FPGA without user intervention.\nPressing Enter generates a complete word that begins with the typed prefix and displays it on the next line. An empty prefix generates a word from scratch.\nThe typed prefix and the generated letters are shown in different colors.\nThere is no perceptible delay between pressing Enter and the word appearing.\nEach generated word ends when the model produces its end-of-word symbol or reaches the maximum word length, whichever comes first.\nPressing Enter repeatedly with the same prefix produces different words.\nWhen the display is full, earlier words scroll off the top so that the newest word is visible.\nFor a set of test prefixes, the output scores the FPGA computes match the reference model exactly, in simulation and on hardware.\n\nSee Results for which specifications were met."
   },
   {
-    "objectID": "index.html#system-at-a-glance",
-    "href": "index.html#system-at-a-glance",
+    "objectID": "index.html#explore-the-report",
+    "href": "index.html#explore-the-report",
     "title": "iCE40 Transformer Accelerator",
-    "section": "System at a glance",
-    "text": "System at a glance\n\n\n\n\n\n\nFigure 1: System block diagram\n\n\n\nThe MCU reads the keyboard and sends each letter to the FPGA over SPI. The FPGA runs the transformer and returns 27 scores, one per letter plus the end-of-word symbol. The MCU samples the next letter from those scores and writes it to the FPGA’s text buffer, which the VGA controller draws on the monitor."
+    "section": "Explore the report",
+    "text": "Explore the report\n\n  \n    \n    Block Diagram & Schematics\n    How the MCU, FPGA, keyboard and monitor\n      connect\n  \n  \n    \n    New Hardware\n    VGA, PS/2, sysDSP, SPRAM, PLL and the\n      RNG\n  \n  \n    \n    FPGA Design\n    The vector processor, its instruction set\n      and the VGA display\n  \n  \n    \n    MCU Design\n    Model loading, keyboard, sampling and the\n      screen\n  \n  \n    \n    Results\n    Correctness, speed, resources and sample\n      names\n  \n  \n    \n    BOM (Bill of Materials)\n    Parts beyond the E155 kit, with\n      costs\n  \n  \n    \n    Source Code\n    Commented SystemVerilog, C and Python, with\n      a README\n  \n  \n    \n    References\n    Sources, acknowledgements and team\n      bios\n  \n  \n    \n    Guides\n    Techniques future E155 students can\n      reuse"
   },
   {
     "objectID": "fpga.html",

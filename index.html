@@ -87,8 +87,10 @@ ul.task-list li input[type="checkbox"] {
 <link rel="stylesheet" href="styles.css">
 <meta property="og:title" content="iCE40 Transformer Accelerator">
 <meta property="og:description" content="A character-level transformer that generates names, running on a 5,280-LUT FPGA">
-<meta property="og:image" content="images/system_block_diagram.png">
+<meta property="og:image" content="https://AngelaZzzzz.github.io/ice40-transformer-accelerator/images/system_block_diagram.png">
 <meta property="og:site_name" content="iCE40 Transformer Accelerator">
+<meta property="og:image:height" content="1770">
+<meta property="og:image:width" content="3150">
 </head>
 
 <body class="nav-fixed fullcontent quarto-light"><script id="quarto-html-before-body" type="application/javascript">
@@ -383,6 +385,36 @@ allow="autoplay" allowfullscreen></iframe></div> -->
 </div>
 </div>
 </section>
+<section id="system-at-a-glance" class="level2">
+<h2 class="anchored" data-anchor-id="system-at-a-glance">System at a glance</h2>
+<div id="fig-block" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-block-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="images/system_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: System block diagram"><img src="images/system_block_diagram.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-block-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: System block diagram
+</figcaption>
+</figure>
+</div>
+<p>The MCU reads the keyboard and sends each letter to the FPGA over SPI. The FPGA runs the transformer and returns 27 scores, one per letter plus the end-of-word symbol. The MCU samples the next letter from those scores and writes it to the FPGA’s text buffer, which the VGA controller draws on the monitor.</p>
+</section>
+<section id="specifications" class="level2">
+<h2 class="anchored" data-anchor-id="specifications">Specifications</h2>
+<ul>
+<li>The VGA monitor displays text with no visible flicker.</li>
+<li>Letters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.</li>
+<li>At power-up, the MCU loads the model into the FPGA without user intervention.</li>
+<li>Pressing Enter generates a complete word that begins with the typed prefix and displays it on the next line. An empty prefix generates a word from scratch.</li>
+<li>The typed prefix and the generated letters are shown in different colors.</li>
+<li>There is no perceptible delay between pressing Enter and the word appearing.</li>
+<li>Each generated word ends when the model produces its end-of-word symbol or reaches the maximum word length, whichever comes first.</li>
+<li>Pressing Enter repeatedly with the same prefix produces different words.</li>
+<li>When the display is full, earlier words scroll off the top so that the newest word is visible.</li>
+<li>For a set of test prefixes, the output scores the FPGA computes match the reference model exactly, in simulation and on hardware.</li>
+</ul>
+<p>See <a href="./results.html">Results</a> for which specifications were met.</p>
+</section>
 <section id="explore-the-report" class="level2">
 <h2 class="anchored" data-anchor-id="explore-the-report">Explore the report</h2>
 <div class="nav-cards">
@@ -441,36 +473,6 @@ allow="autoplay" allowfullscreen></iframe></div> -->
       reuse</span>
   </a>
 </div>
-</section>
-<section id="specifications" class="level2">
-<h2 class="anchored" data-anchor-id="specifications">Specifications</h2>
-<ul>
-<li>The VGA monitor displays text with no visible flicker.</li>
-<li>Letters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.</li>
-<li>At power-up, the MCU loads the model into the FPGA without user intervention.</li>
-<li>Pressing Enter generates a complete word that begins with the typed prefix and displays it on the next line. An empty prefix generates a word from scratch.</li>
-<li>The typed prefix and the generated letters are shown in different colors.</li>
-<li>There is no perceptible delay between pressing Enter and the word appearing.</li>
-<li>Each generated word ends when the model produces its end-of-word symbol or reaches the maximum word length, whichever comes first.</li>
-<li>Pressing Enter repeatedly with the same prefix produces different words.</li>
-<li>When the display is full, earlier words scroll off the top so that the newest word is visible.</li>
-<li>For a set of test prefixes, the output scores the FPGA computes match the reference model exactly, in simulation and on hardware.</li>
-</ul>
-<p>See <a href="./results.html">Results</a> for which specifications were met.</p>
-</section>
-<section id="system-at-a-glance" class="level2">
-<h2 class="anchored" data-anchor-id="system-at-a-glance">System at a glance</h2>
-<div id="fig-block" class="quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-block-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="images/system_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: System block diagram"><img src="images/system_block_diagram.png" class="img-fluid figure-img"></a>
-</div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-block-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;1: System block diagram
-</figcaption>
-</figure>
-</div>
-<p>The MCU reads the keyboard and sends each letter to the FPGA over SPI. The FPGA runs the transformer and returns 27 scores, one per letter plus the end-of-word symbol. The MCU samples the next letter from those scores and writes it to the FPGA’s text buffer, which the VGA controller draws on the monitor.</p>
 
 
 </section>
@@ -562,7 +564,7 @@ Figure&nbsp;1: System block diagram
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/AngelaZzzzz\.github\.io\/ice40-transformer-accelerator\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
