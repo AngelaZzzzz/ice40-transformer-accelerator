@@ -97,9 +97,17 @@ module mac_lane(input  logic               clk,
         if (rst) {en1, clr1, en2, clr2} <= 4'b0000;
         else     {en1, clr1, en2, clr2} <= {en, clr, en1, clr1};
 
-    // Stage 3: accumulator
+    // Stage 3: accumulator. syn_keep holds the sum as its own net, so clr2
+    // selects after the carry chain instead of gating the adder input,
+    // which put clr2 (fanout 32) and an extra LUT ahead of the chain.
+    (* syn_keep = 1 *) logic [31:0] sum;
+
+    assign sum = acc + prod;
+
     always_ff @(posedge clk)
         if (rst)      acc <= '0;
-        else if (en2) acc <= (clr2 ? 32'sd0 : acc) + $signed(prod);
+        else if (en2) acc <= clr2 ? $signed(prod) : $signed(sum);
 
 endmodule
+
+

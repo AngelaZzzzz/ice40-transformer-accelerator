@@ -15,13 +15,17 @@
 //        (base+gC+c is just base plus a running count)
 //   t+2  both registered (sp_q, act), so SPRAM output timing stays short
 //   t+5  term in the lane accumulators (mac_lane latency 3)
-//   t+6  at the end of a group, all 8 sums latched into res
-//   then res drains through one requant, one row per cycle, while the
-//   next group accumulates (C >= 8 cycles, so the drain always finishes in
-//   time), and each result is written to the vector registers or score
-//   buffer. done pulses the cycle after the last write.
-// Cycles per MATVEC: (R/8) x C issue cycles plus 20 cycles of fill/drain
-// (requant latency 4).
+//   after the last column of a group (issued at T), the 8 sums sit in the
+//   lane accumulators from cycle T+5 and drain straight from them through
+//   one requant, one row per cycle, in cycles T+6 .. T+13. Issue pauses
+//   for GAP = 8 cycles after each group except the last, so the next
+//   group's first term lands in cycle T+14, after the last read. Each
+//   result is written to the vector registers or score buffer. done pulses
+//   the cycle after the last write.
+// The pause replaces a 256-bit holding buffer: the device has no LUTs to
+// spare, and each buffer bit cost a feedthrough LUT.
+// Cycles per MATVEC: (R/8) x C issue cycles, plus 8 x (R/8 - 1) pause
+// cycles, plus 20 cycles of fill/drain (requant latency 4).
 //
 // Lane 0 borrow (spec section 6): while l0_req = 1, lane 0 takes l0_a,
 // l0_b, l0_en, l0_clr directly; l0_acc follows 3 cycles after the inputs
@@ -60,6 +64,9 @@ module matvec_engine
     logic               is_mv, go;
     logic               issuing, last_col, last_grp;
     logic [7:0]         col;
+    logic [9:0]         ra_ptr;     // {src, 3'b000} + col
+    localparam int      GAP = 8;    // idle cycles between groups
+    logic [3:0]         gap;        // pause cycles left
     logic [4:0]         grp;
     logic [13:0]        ptr;
 
@@ -74,7 +81,6 @@ module matvec_engine
     logic [7:0]         lane_en, lane_clr;
     logic signed [31:0] lane_acc [8];
 
-    logic signed [31:0] res [8];
     logic               draining;
     logic [2:0]         k;
     logic signed [31:0] rq_in;
@@ -90,7 +96,7 @@ module matvec_engine
     assign go  = start && is_mv;
     assign alt = instr.flags[F_ALT];
 
-    // Issue: one column per cycle, groups back to back
+    // Issue: one column per cycle, GAP idle cycles between groups
     assign last_col = (col == {instr.cols_m1, 3'b111});
     assign last_grp = (grp == instr.rows_m1);
 
@@ -100,24 +106,37 @@ module matvec_engine
             col     <= '0;
             grp     <= '0;
             ptr     <= '0;
+            ra_ptr  <= '0;
+            gap     <= '0;
         end else if (go) begin
             issuing <= 1'b1;
             col     <= '0;
             grp     <= '0;
             ptr     <= instr.base;
+            ra_ptr  <= {instr.src, 3'b000};
+            gap     <= '0;
         end else if (issuing) begin
             ptr <= ptr + 14'd1;
             if (last_col) begin
-                col <= '0;
-                grp <= grp + 5'd1;
-                if (last_grp) issuing <= 1'b0;
-            end else
-                col <= col + 8'd1;
+                col    <= '0;
+                ra_ptr <= {instr.src, 3'b000};
+                grp    <= grp + 5'd1;
+                issuing <= 1'b0;
+                if (!last_grp) gap <= 4'(GAP);
+            end else begin
+                col    <= col + 8'd1;
+                ra_ptr <= ra_ptr + 10'd1;
+            end
+        end else if (gap != '0) begin
+            gap <= gap - 4'd1;
+            if (gap == 4'd1) issuing <= 1'b1;
         end
 
     assign sp_re   = issuing;
     assign sp_addr = issuing ? ptr : '0;
-    assign ra_addr = issuing ? ({instr.src, 3'b000} + {2'b00, col}) : '0;
+    // ra_ptr tracks {src, 3'b000} + col, so no adder sits between the
+    // registers and the shared read-address bus.
+    assign ra_addr = issuing ? ra_ptr : '0;
 
     // Control pipeline, aligned with the data
     always_ff @(posedge clk)
@@ -168,16 +187,12 @@ module matvec_engine
                 .b(lane_b[l]),
                 .acc(lane_acc[l])
             );
-
-            // Latch the group's 8 sums when its last term has landed
-            always_ff @(posedge clk)
-                if (end5) res[l] <= lane_acc[l];
         end
     endgenerate
 
     assign l0_acc = lane_acc[0];
 
-    // Drain the latched sums through one requantizer, one row per cycle
+    // Drain the held sums through one requantizer, one row per cycle
     always_ff @(posedge clk)
         if (rst) begin
             draining <= 1'b0;
@@ -191,7 +206,7 @@ module matvec_engine
         end
 
     always_ff @(posedge clk) begin
-        rq_in <= res[k];
+        rq_in <= lane_acc[k];
         if (rst) rq_valid <= 1'b0;
         else     rq_valid <= draining;
     end
@@ -224,3 +239,5 @@ module matvec_engine
         else     done <= y_valid && (wb_row == {instr.rows_m1, 3'b111});
 
 endmodule
+
+

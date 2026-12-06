@@ -23,7 +23,6 @@ module gpt_top_tb();
     logic        vga_r;
     logic        vga_g;
     logic        vga_b;
-    logic        led;
     logic [63:0] spram_words [0:13439];
     logic [47:0] prog_words [0:1];
     logic [15:0] exp_scores [0:26];
@@ -50,8 +49,7 @@ module gpt_top_tb();
         .vga_vs(vga_vs),
         .vga_r(vga_r),
         .vga_g(vga_g),
-        .vga_b(vga_b),
-        .led(led)
+        .vga_b(vga_b)
     );
 
     spi_master_bfm bfm(
@@ -91,14 +89,14 @@ module gpt_top_tb();
     task automatic check_lock;
         int waited;
         waited = 0;
-        while ((dut.rst || led !== 1'b1) && waited < 50000) begin
+        while ((dut.rst || dut.pll_lock !== 1'b1) && waited < 50000) begin
             #10;
             waited++;
         end
-        assert (dut.rst === 1'b0 && led === 1'b1) else begin
+        assert (dut.rst === 1'b0 && dut.pll_lock === 1'b1) else begin
             errors++;
-            $error("expected reset released and led=1, got rst=%b led=%b",
-                   dut.rst, led);
+            $error("expected reset released and PLL lock, got rst=%b lock=%b",
+                   dut.rst, dut.pll_lock);
         end
     endtask
 

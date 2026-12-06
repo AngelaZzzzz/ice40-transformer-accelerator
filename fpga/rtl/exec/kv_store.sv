@@ -37,6 +37,7 @@ module kv_store
     logic        is_kv, go, alt;
     logic        reading;
     logic [5:0]  c;           // channel being read
+    logic [9:0]  ra_ptr;      // 8 src + c, counted so no adder drives ra_addr
     logic        v1;          // ra_data holds channel c1
     logic [5:0]  c1;
     logic [55:0] gath;        // V layout: lanes 0 to 6 of the word
@@ -66,13 +67,15 @@ module kv_store
             if (go) begin
                 reading <= 1'b1;
                 c       <= '0;
+                ra_ptr  <= {instr.src, 3'b000};
             end else if (reading) begin
-                c <= c + 6'd1;
+                c      <= c + 6'd1;
+                ra_ptr <= ra_ptr + 10'd1;
                 if (c == 6'd63) reading <= 1'b0;
             end
         end
 
-    assign ra_addr = reading ? {instr.src, 3'b000} + {4'b0000, c} : '0;
+    assign ra_addr = reading ? ra_ptr : '0;
 
     // Write: registered SPRAM port
     always_ff @(posedge clk)
@@ -115,3 +118,4 @@ module kv_store
         else     done <= we_q && last_q;
 
 endmodule
+

@@ -18,10 +18,11 @@
 // without w_en, and every output is 0 between instructions.
 //
 // Cases: the program's EMBED, VADD and VRELU shapes; EMBED over every
-// letter (with BOS) and position and every shift; VMUL extremes
-// (-32768 x -32768); other opcodes ignored; then random instructions.
-// Operand placement follows the program guarantees: VADD and VMUL
-// operands in different banks, VRELU src equal to dst or not overlapping.
+// letter (with BOS) and position and every shift; VMUL, which vecop
+// leaves as a no-op (done with no writes); other opcodes ignored; then
+// random instructions. Operand placement follows the program guarantees:
+// VADD operands in different banks, VRELU src equal to dst or not
+// overlapping.
 //
 // Prints "TEST PASSED" or "TEST FAILED" on the last line.
 
@@ -146,11 +147,6 @@ module vecop_tb();
         return longint'($signed(x));
     endfunction
 
-    function automatic longint rq(input longint acc, input int s);
-        if (s == 0) return acc;
-        return (acc + (longint'(1) << (s - 1))) >>> s;
-    endfunction
-
     task automatic model(input instr_t ins, input int ltr, input int p);
         int          c, d, s;
         logic [15:0] cur [0:1023];
@@ -168,9 +164,7 @@ module vecop_tb();
                         * (longint'(1) << ins.shift));
                 OP_VADD:
                     exp_vr[d + i] = sat16(s16(cur[d + i]) + s16(cur[s + i]));
-                OP_VMUL:
-                    exp_vr[d + i] = sat16(rq(s16(cur[d + i]) *
-                                             s16(cur[s + i]), ins.shift));
+                // OP_VMUL: a no-op, nothing changes
                 OP_VRELU:
                     exp_vr[d + i] = cur[s + i][15] ? 16'h0 : cur[s + i];
                 default: ;
@@ -211,7 +205,7 @@ module vecop_tb();
         ins.shift   = shift;
         mine = (op == OP_EMBED || op == OP_VADD || op == OP_VMUL ||
                 op == OP_VRELU);
-        c    = mine ? 8 * (cm1 + 1) : 0;
+        c    = (mine && op != OP_VMUL) ? 8 * (cm1 + 1) : 0;
 
         @(negedge clk);
         model(ins, ltr, p);
@@ -336,18 +330,9 @@ module vecop_tb();
         // Base near the top of SPRAM: addresses wrap
         run(OP_EMBED, 7'd0, VR_Q, 14'h3F80, 5'd7, 4'd15, 26, 15);
 
-        // VMUL extremes: -32768 x -32768 = 2^30, and rounding at -0.5
-        for (int i = 0; i < 64; i++) begin
-            vregs.mem[i]       = (i < 32) ? 16'h8000 : 16'hFFFF;
-            vregs.mem[256 + i] = (i < 32) ? 16'h8000 : 16'h0001;
-        end
-        run(OP_VMUL, 7'd32, 7'd0, 14'h0, 5'd7, 4'd0, 0, 0);
-        for (int i = 0; i < 64; i++) begin
-            vregs.mem[i]       = (i < 32) ? 16'h8000 : 16'hFFFF;
-            vregs.mem[256 + i] = (i < 32) ? 16'h8000 : 16'h0001;
-        end
-        run(OP_VMUL, 7'd32, 7'd0, 14'h0, 5'd7, 4'd1, 0, 0);
-        run(OP_VMUL, 7'd32, 7'd0, 14'h0, 5'd7, 4'd15, 0, 0);
+        // VMUL: done with no writes, at every length
+        run(OP_VMUL, 7'd32, 7'd0, 14'h0, 5'd0, 4'd0, 0, 0);
+        run(OP_VMUL, 7'd32, 7'd0, 14'h0, 5'd31, 4'd15, 0, 0);
 
         // Other opcodes must be ignored
         for (int op = 0; op < 16; op++)

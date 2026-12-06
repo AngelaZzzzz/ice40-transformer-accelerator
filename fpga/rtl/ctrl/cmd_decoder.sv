@@ -4,6 +4,9 @@
 //   tx_byte during the byte after the one being received, so tx_byte always
 //   holds the next byte to send. SPRAM and score reads have 1-cycle latency
 //   and are captured into registers. CS rising aborts any command.
+//   sb_raddr is cleared between commands and advanced one cycle after the
+//   byte that requests the next score, so the score buffer read address
+//   does not depend on rx_byte.
 ////////////////////////////////////////////////////////////////////////////////
 
 module cmd_decoder(input  logic        clk,
@@ -45,15 +48,27 @@ module cmd_decoder(input  logic        clk,
                               IGNORE} statetype;
     statetype state;
 
-    logic [7:0]  opcode;
+    // One-hot opcode flags, registered in OPCODE, so the data-phase logic
+    // does not decode 8 bits each cycle
+    logic        op_wspram, op_rspram, op_wprog, op_rscores, op_wchar;
+    logic        op_scroll;
     logic [13:0] addr;
     logic [2:0]  byte_count, next_lane;
-    logic [55:0] write_word;
-    logic [39:0] prog_word;
+    // spi_wdata and pm_wdata are these assembly registers themselves;
+    // the next byte arrives long after the one-cycle write strobe.
+    logic [63:0] write_word;
+    logic [47:0] prog_word;
     logic [63:0] read_word;
     logic [15:0] score_word;
     logic        read_pending, score_req, score_pending, first_read;
+    logic        score_inc;
+    // addr + 1, registered. Data bytes arrive at least 8 SCK periods
+    // apart, so addr_p1 has settled before any byte uses it.
+    logic [13:0] addr_p1;
     logic        clear_q;
+
+    assign spi_wdata = write_word;
+    assign pm_wdata  = prog_word;
 
     assign next_lane = byte_count + 3'd1;
 
@@ -65,16 +80,24 @@ module cmd_decoder(input  logic        clk,
         tb_we <= 1'b0;
         scroll_we <= 1'b0;
         score_req <= 1'b0;
+        score_inc <= 1'b0;
         read_pending <= spi_re;
         score_pending <= score_req;
         clear_q <= rst || !cs_active || cs_start;
+        addr_p1 <= addr + 14'd1;
 
         if (clear_q) begin
             state <= OPCODE;
             tx_byte <= 8'h00;
             byte_count <= 3'd0;
             first_read <= 1'b0;
+            sb_raddr <= 5'd0;
         end else begin
+            if (score_inc) begin
+                sb_raddr <= sb_raddr + 5'd1;
+                score_req <= 1'b1;
+            end
+
             if (read_pending) begin
                 read_word <= spi_rdata;
                 if (first_read) begin
@@ -94,7 +117,12 @@ module cmd_decoder(input  logic        clk,
             if (rx_valid) begin
                 case (state)
                     OPCODE: begin
-                        opcode <= rx_byte;
+                        op_wspram  <= (rx_byte == WRITE_SPRAM);
+                        op_rspram  <= (rx_byte == READ_SPRAM);
+                        op_wprog   <= (rx_byte == WRITE_PROG);
+                        op_rscores <= (rx_byte == READ_SCORES);
+                        op_wchar   <= (rx_byte == WRITE_CHAR);
+                        op_scroll  <= (rx_byte == SCROLL);
                         byte_count <= 3'd0;
                         case (rx_byte)
                             WRITE_SPRAM, READ_SPRAM, WRITE_CHAR: begin
@@ -103,7 +131,6 @@ module cmd_decoder(input  logic        clk,
                             WRITE_PROG: state <= ADDR_LO;
                             RUN, SCROLL: state <= ARG;
                             READ_SCORES: begin
-                                sb_raddr <= 5'd0;
                                 score_req <= 1'b1;
                                 first_read <= 1'b1;
                                 state <= DATA;
@@ -119,7 +146,7 @@ module cmd_decoder(input  logic        clk,
 
                     ADDR_LO: begin
                         state <= DATA;
-                        if (opcode == READ_SPRAM) begin
+                        if (op_rspram) begin
                             spi_addr <= {addr[13:8], rx_byte};
                             spi_re <= 1'b1;
                             addr <= {addr[13:8], rx_byte} + 14'd1;
@@ -130,7 +157,7 @@ module cmd_decoder(input  logic        clk,
                     end
 
                     ARG: begin
-                        if (opcode == SCROLL) begin
+                        if (op_scroll) begin
                             scroll_data <= rx_byte[3:0];
                             scroll_we <= 1'b1;
                             state <= IGNORE;
@@ -145,54 +172,51 @@ module cmd_decoder(input  logic        clk,
                     end
 
                     DATA: begin
-                        case (opcode)
-                            WRITE_SPRAM: begin
+                        // Exactly one flag is set in DATA (one-hot case)
+                        case (1'b1)
+                            op_wspram: begin
+                                write_word[8 * byte_count +: 8] <= rx_byte;
                                 if (byte_count == 3'd7) begin
-                                    spi_wdata <= {rx_byte, write_word};
                                     spi_addr <= addr;
                                     spi_we <= ~busy;
-                                    addr <= addr + 14'd1;
-                                end else begin
-                                    write_word[8 * byte_count +: 8] <= rx_byte;
+                                    addr <= addr_p1;
                                 end
                                 byte_count <= next_lane;
                             end
-                            READ_SPRAM: begin
+                            op_rspram: begin
                                 tx_byte <= read_word[8 * next_lane +: 8];
                                 byte_count <= next_lane;
                                 if (next_lane == 3'd7) begin
                                     spi_addr <= addr;
                                     spi_re <= 1'b1;
-                                    addr <= addr + 14'd1;
+                                    addr <= addr_p1;
                                 end
                             end
-                            WRITE_PROG: begin
+                            op_wprog: begin
+                                prog_word <= {prog_word[39:0], rx_byte};
                                 if (byte_count == 3'd5) begin
-                                    pm_wdata <= {prog_word, rx_byte};
                                     pm_waddr <= addr[7:0];
                                     pm_we <= 1'b1;
-                                    addr <= addr + 14'd1;
+                                    addr <= addr_p1;
                                     byte_count <= 3'd0;
                                 end else begin
-                                    prog_word <= {prog_word[31:0], rx_byte};
                                     byte_count <= byte_count + 3'd1;
                                 end
                             end
-                            READ_SCORES: begin
+                            op_rscores: begin
                                 if (byte_count[0] == 1'b0) begin
                                     tx_byte <= score_word[7:0];
-                                    sb_raddr <= sb_raddr + 5'd1;
-                                    score_req <= 1'b1;
+                                    score_inc <= 1'b1;
                                 end else begin
                                     tx_byte <= score_word[15:8];
                                 end
                                 byte_count[0] <= ~byte_count[0];
                             end
-                            WRITE_CHAR: begin
+                            op_wchar: begin
                                 tb_we <= 1'b1;
                                 tb_addr <= addr[9:0];
                                 tb_data <= rx_byte;
-                                addr <= addr + 14'd1;
+                                addr <= addr_p1;
                             end
                             default: state <= IGNORE;
                         endcase
@@ -205,3 +229,5 @@ module cmd_decoder(input  logic        clk,
     end
 
 endmodule
+
+

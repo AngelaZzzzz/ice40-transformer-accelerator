@@ -19,7 +19,8 @@
 //
 // Also checked:
 //   - done pulses exactly once per MATVEC, and the number of writes is R;
-//   - cycles from start to done <= (R/8) x C + 25;
+//   - cycles from start to done <= (R/8) x C + 8 x (R/8 - 1) + 25 (the
+//     engine pauses 8 cycles between row groups);
 //   - OR-bus: every shared output is 0 whenever it is not in use, and all
 //     of them stay 0 outside a MATVEC;
 //   - other opcodes are ignored (no done, no writes);
@@ -220,13 +221,13 @@ module matvec_engine_tb #(
         start = 1'b0;
 
         cyc = 1;
-        while (done !== 1'b1 && cyc < (R / 8) * C + 200) begin
+        while (done !== 1'b1 && cyc < (R / 8) * C + 8 * (R / 8 - 1) + 200) begin
             @(negedge clk);
             cyc++;
         end
         if (done !== 1'b1)
             error($sformatf("MATVEC R=%0d C=%0d timed out", R, C));
-        if (cyc > (R / 8) * C + 25)
+        if (cyc > (R / 8) * C + 8 * (R / 8 - 1) + 25)
             error($sformatf("MATVEC R=%0d C=%0d took %0d cycles",
                             R, C, cyc));
         @(negedge clk);

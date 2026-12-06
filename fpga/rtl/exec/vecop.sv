@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 // vecop
-//   Element-wise unit for EMBED, VADD, VMUL and VRELU
+//   Element-wise unit for EMBED, VADD and VRELU (VMUL is a no-op)
 ////////////////////////////////////////////////////////////////////////////////
 
 // Interface spec section 3, C = 8 x (cols_m1 + 1) elements:
@@ -20,9 +20,10 @@
 // 3 cycles after the read. Reads
 // run ahead of writes, and each element reads and writes only its own
 // index, so src may equal dst.
-// VMUL is unused by the current program and all eight MAC16s belong to
-// matvec_engine, so it uses a 16-cycle shift-add multiplier: about 21
-// cycles per element, and few LUTs.
+// VMUL is unused by the current program, and the device has no LUTs to
+// spare, so its datapath is omitted: a VMUL writes nothing and done
+// pulses two cycles after start. model/isa_sim.py still defines VMUL; a
+// program that uses it needs this datapath restored.
 //
 // Every write data path is registered, and w_en, w_data and the read
 // addresses are 0 while idle (OR-bus, spec section 1). done pulses one
@@ -50,22 +51,17 @@ module vecop
 
     typedef enum logic [3:0] {
         S_IDLE,
+        S_E_ADDR,   // EMBED: load the registered letter-word address
         S_E_TOK,    // EMBED: read the letter word
         S_E_POS,    // EMBED: read the position word, capture letter word
         S_E_CAP,    // EMBED: capture position word
         S_E_WR,     // EMBED: one lane per cycle
         S_STREAM,   // VADD, VRELU: one read per cycle
-        S_DRAIN,    // VADD, VRELU: last writes in flight
-        S_M_RD,     // VMUL: read both operands
-        S_M_LD,     // VMUL: load the multiplier
-        S_M_MUL,    // VMUL: 16 signed shift-add steps
-        S_M_RND,    // VMUL: add the rounding constant
-        S_M_SHR,    // VMUL: arithmetic shift right
-        S_M_SAT     // VMUL: saturate and write
+        S_DRAIN     // VADD, VRELU: last writes in flight
     } state_t;
 
     state_t      state;
-    logic        is_vec, go;
+    logic        is_vec, is_vadd, go;
     logic [7:0]  i;           // element index, 0 .. C-1
     logic [7:0]  last_i;
     logic [2:0]  lane;
@@ -86,6 +82,11 @@ module vecop
     logic [9:0]  ea1;
     logic [8:0]  lane_sum, esum1;
     logic        sat_hi1, sat_lo1;
+    // The shift is split over two stages, by sh_q[1:0] then by
+    // 4 sh_q[3:2]; one 16-way shifter did not fit a cycle at 48 MHz.
+    logic        e2, elast2, sat_hi2, sat_lo2;
+    logic [9:0]  ea2;
+    logic [15:0] esh2;
     logic [3:0]  sh_q;
     logic [8:0]  hi_q, lo_q;  // largest and smallest sums that fit
 
@@ -95,17 +96,17 @@ module vecop
     logic [16:0] x2;
     logic [9:0]  ra_base;     // dst for VADD, src for VRELU
 
-    // VMUL datapath
-    logic [15:0] mb;          // magnitude, |-32768| = 32768 fits
-    logic        neg;
-    logic [14:0] rnd;         // rounding constant, 2^(shift-1) or 0
-    logic [31:0] mcand;
-    logic [3:0]  step;
-    logic signed [32:0] macc, pr, t;
+    // VMUL: no datapath (see the header); done pulses without writes
+    logic        skip;
 
     always_ff @(posedge clk)
         is_vec <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
                    instr.op == OP_VMUL  || instr.op == OP_VRELU);
+
+    // instr is stable from two cycles before start, so this registered
+    // decode is valid whenever the unit uses it.
+    always_ff @(posedge clk)
+        is_vadd <= (instr.op == OP_VADD);
 
     assign go = start && is_vec;
     assign lane_sum = embed_sum(tok_q[7:0], pos_q[7:0]);
@@ -152,10 +153,6 @@ module vecop
         return a[15] ? 16'h0000 : a;
     endfunction
 
-    function automatic logic [15:0] mag(input logic [15:0] a);
-        return a[15] ? 16'(-a) : a;
-    endfunction
-
     // ---------------------------------------------------------------------
     // Control
     // ---------------------------------------------------------------------
@@ -171,35 +168,51 @@ module vecop
             wlast  <= 1'b0;
             e1     <= 1'b0;
             elast1 <= 1'b0;
+            e2     <= 1'b0;
+            elast2 <= 1'b0;
             v1     <= 1'b0;
             last1  <= 1'b0;
             v2     <= 1'b0;
             last2  <= 1'b0;
+            skip   <= 1'b0;
         end else begin
             wv     <= 1'b0;
             wlast  <= 1'b0;
             e1     <= 1'b0;
             elast1 <= 1'b0;
+            e2     <= 1'b0;
+            elast2 <= 1'b0;
             v1     <= 1'b0;
             last1  <= 1'b0;
             v2     <= 1'b0;
             last2  <= 1'b0;
+            skip   <= 1'b0;
 
-            // EMBED write stage: lane sum registered last cycle
+            // EMBED shift stage: lane sum registered last cycle
             if (e1) begin
+                e2      <= 1'b1;
+                ea2     <= ea1;
+                esh2    <= 16'($signed(esum1)) << sh_q[1:0];
+                sat_hi2 <= sat_hi1;
+                sat_lo2 <= sat_lo1;
+                elast2  <= elast1;
+            end
+
+            // EMBED write stage
+            if (e2) begin
                 wv    <= 1'b1;
-                wa    <= ea1;
-                wd    <= sat_hi1 ? 16'h7FFF
-                       : sat_lo1 ? 16'h8000
-                       :           16'($signed(esum1)) << sh_q;
-                wlast <= elast1;
+                wa    <= ea2;
+                wd    <= sat_hi2 ? 16'h7FFF
+                       : sat_lo2 ? 16'h8000
+                       :           esh2 << {sh_q[3:2], 2'b00};
+                wlast <= elast2;
             end
 
             // Stream sum stage: data read last cycle
             if (v1) begin
                 v2    <= 1'b1;
                 a2    <= a1;
-                x2    <= (instr.op == OP_VADD) ? vadd_sum(ra_data, rb_data)
+                x2    <= is_vadd ? vadd_sum(ra_data, rb_data)
                                                : {ra_data[15], ra_data};
                 last2 <= last1;
             end
@@ -208,7 +221,7 @@ module vecop
             if (v2) begin
                 wv    <= 1'b1;
                 wa    <= a2;
-                wd    <= (instr.op == OP_VADD) ? sat16(33'($signed(x2)))
+                wd    <= is_vadd ? sat16(33'($signed(x2)))
                                                : relu_elem(x2[15:0]);
                 wlast <= last2;
             end
@@ -218,7 +231,7 @@ module vecop
                     if (go) begin
                         i       <= '0;
                         lane    <= '0;
-                        ra_base <= (instr.op == OP_VADD) ? dst_a : src_a;
+                        ra_base <= is_vadd ? dst_a : src_a;
                         sh_q    <= instr.shift;
                         hi_q    <= embed_hi(instr.shift);
                         lo_q    <= embed_lo(instr.shift);
@@ -227,17 +240,20 @@ module vecop
                                    + {5'b0, 1'b1, 1'b0, pos, 3'b000};
                         case (instr.op)
                             OP_EMBED: begin
-                                sp_re_q   <= 1'b1;
-                                sp_addr_q <= instr.base
-                                             + {6'b0, letter, 3'b000};
-                                state     <= S_E_TOK;
+                                state <= S_E_ADDR;
                             end
-                            OP_VMUL:  state <= S_M_RD;
+                            OP_VMUL:  skip  <= 1'b1;
                             default:  state <= S_STREAM;
                         endcase
                     end
 
-                // EMBED
+                // EMBED. S_E_ADDR takes the address from tok_a, so no adder
+                // on instr.base feeds the SPRAM address mux.
+                S_E_ADDR: begin
+                    sp_re_q   <= 1'b1;
+                    sp_addr_q <= tok_a;
+                    state     <= S_E_TOK;
+                end
                 S_E_TOK: begin
                     sp_addr_q <= pos_a;
                     state     <= S_E_POS;
@@ -287,52 +303,13 @@ module vecop
                 S_DRAIN:
                     if (!v1) state <= S_IDLE;
 
-                // VMUL
-                S_M_RD: state <= S_M_LD;
-                S_M_LD: begin
-                    mcand <= {16'h0000, mag(ra_data)};
-                    mb    <= mag(rb_data);
-                    neg   <= ra_data[15] ^ rb_data[15];
-                    rnd   <= (instr.shift == 4'd0) ? 15'd0
-                             : 15'd1 << (instr.shift - 4'd1);
-                    macc  <= '0;
-                    step  <= '0;
-                    state <= S_M_MUL;
-                end
-                S_M_MUL: begin
-                    if (mb[0]) begin
-                        macc <= neg ? macc - $signed({1'b0, mcand})
-                                    : macc + $signed({1'b0, mcand});
-                    end
-                    mcand <= mcand << 1;
-                    mb    <= mb >> 1;
-                    step  <= step + 4'd1;
-                    if (step == 4'd15) state <= S_M_RND;
-                end
-                S_M_RND: begin
-                    pr    <= macc + $signed({18'b0, rnd});
-                    state <= S_M_SHR;
-                end
-                S_M_SHR: begin
-                    t     <= pr >>> instr.shift;
-                    state <= S_M_SAT;
-                end
-                S_M_SAT: begin
-                    wv    <= 1'b1;
-                    wa    <= dst_a + {2'b00, i};
-                    wd    <= sat16(t);
-                    wlast <= (i == last_i);
-                    i     <= i + 8'd1;
-                    state <= (i == last_i) ? S_IDLE : S_M_RD;
-                end
-
                 default: state <= S_IDLE;
             endcase
         end
 
     always_ff @(posedge clk)
         if (rst) done <= 1'b0;
-        else     done <= wv && wlast;
+        else     done <= (wv && wlast) || skip;
 
     // ---------------------------------------------------------------------
     // Ports (0 when unused)
@@ -347,11 +324,7 @@ module vecop
         case (state)
             S_STREAM: begin
                 ra_addr = ra_base + {2'b00, i};
-                rb_addr = (instr.op == OP_VADD) ? src_a + {2'b00, i} : '0;
-            end
-            S_M_RD: begin
-                ra_addr = dst_a + {2'b00, i};
-                rb_addr = src_a + {2'b00, i};
+                rb_addr = is_vadd ? src_a + {2'b00, i} : '0;
             end
             default: ;
         endcase
@@ -362,3 +335,5 @@ module vecop
     assign w_data = wv ? wd : '0;
 
 endmodule
+
+

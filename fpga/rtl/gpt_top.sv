@@ -5,8 +5,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // VREG_INIT and TEXT_INIT, when set, preload the vector registers and the
-// text buffer at configuration (the bring-up build). led shows the
-// pixel-clock PLL lock.
+// text buffer at configuration (the bring-up build).
 
 module gpt_top
     import gpt_pkg::*;
@@ -23,8 +22,7 @@ module gpt_top
      output logic vga_vs,
      output logic vga_r,
      output logic vga_g,
-     output logic vga_b,
-     output logic led);
+     output logic vga_b);
 
     localparam int V_ACTIVE = 480;
 
@@ -135,10 +133,6 @@ module gpt_top
     );
 
     assign pix_rst = ~pix_run;
-
-    always_ff @(posedge clk) begin
-        led <= pll_lock;
-    end
 
     // SPI slave and command decoder
     spi_slave spi(
@@ -467,3 +461,4 @@ module gpt_top
     );
 
 endmodule
+
