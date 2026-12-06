@@ -1,0 +1,275 @@
+[
+  {
+    "objectID": "team.html",
+    "href": "team.html",
+    "title": "References",
+    "section": "",
+    "text": "A. Karpathy, “microgpt,” GitHub Gist, 2026. https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95 (the model and training loop we adapted)\nA. Karpathy, “names.txt,” makemore. https://github.com/karpathy/makemore/blob/master/names.txt (training data)\nJ. Kaplan et al., “Scaling Laws for Neural Language Models,” arXiv:2001.08361, 2020, Table 1 (parameter and compute counts). https://arxiv.org/abs/2001.08361\nfguzman82, “gateGPT,” GitHub. https://github.com/fguzman82/gateGPT (microgpt in Verilog on a Virtex-5, our point of comparison)\nLattice Semiconductor, iCE40 UltraPlus Family Data Sheet, FPGA-DS-02008. https://www.latticesemi.com/Products/FPGAandCPLD/iCE40UltraPlus\nSTMicroelectronics, STM32L432KC Datasheet, DS11451. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html\nSTMicroelectronics, RM0394 Reference Manual: STM32L41xxx/42xxx/43xxx/44xxx/45xxx/46xxx. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html#documentation\n“VGA Signal 640 x 480 @ 60 Hz Industry standard timing,” TinyVGA. http://tinyvga.com/vga-timing/640x480@60Hz\nviznut, “unscii” (public-domain bitmap font). http://viznut.fi/unscii/"
+  },
+  {
+    "objectID": "team.html#references",
+    "href": "team.html#references",
+    "title": "References",
+    "section": "",
+    "text": "A. Karpathy, “microgpt,” GitHub Gist, 2026. https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95 (the model and training loop we adapted)\nA. Karpathy, “names.txt,” makemore. https://github.com/karpathy/makemore/blob/master/names.txt (training data)\nJ. Kaplan et al., “Scaling Laws for Neural Language Models,” arXiv:2001.08361, 2020, Table 1 (parameter and compute counts). https://arxiv.org/abs/2001.08361\nfguzman82, “gateGPT,” GitHub. https://github.com/fguzman82/gateGPT (microgpt in Verilog on a Virtex-5, our point of comparison)\nLattice Semiconductor, iCE40 UltraPlus Family Data Sheet, FPGA-DS-02008. https://www.latticesemi.com/Products/FPGAandCPLD/iCE40UltraPlus\nSTMicroelectronics, STM32L432KC Datasheet, DS11451. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html\nSTMicroelectronics, RM0394 Reference Manual: STM32L41xxx/42xxx/43xxx/44xxx/45xxx/46xxx. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html#documentation\n“VGA Signal 640 x 480 @ 60 Hz Industry standard timing,” TinyVGA. http://tinyvga.com/vga-timing/640x480@60Hz\nviznut, “unscii” (public-domain bitmap font). http://viznut.fi/unscii/"
+  },
+  {
+    "objectID": "team.html#acknowledgements",
+    "href": "team.html#acknowledgements",
+    "title": "References",
+    "section": "Acknowledgements",
+    "text": "Acknowledgements"
+  },
+  {
+    "objectID": "team.html#team",
+    "href": "team.html#team",
+    "title": "References",
+    "section": "Team",
+    "text": "Team\n\nAngela Zheng\n\n\n\nZachary Wood\n\n\n\n\n\n\n\nNoteTo do\n\n\n\nPS/2 protocol reference, acknowledgements and bios."
+  },
+  {
+    "objectID": "results.html#correctness",
+    "href": "results.html#correctness",
+    "title": "Results",
+    "section": "Correctness",
+    "text": "Correctness\n\nQuantization: the integer model, which matches the hardware bit for bit, has a validation loss of 1.977 nats per letter, against 1.975 for the floating-point model.\nInstruction-set simulator: a Python simulator of the processor’s instruction set produces the same scores as the integer model on 200 of 200 validation words.\nHardware: in the bring-up test, all 27 scores the FPGA computed matched the Python integer model exactly, and every weight read back from SPRAM matched what the MCU wrote."
+  },
+  {
+    "objectID": "results.html#speed",
+    "href": "results.html#speed",
+    "title": "Results",
+    "section": "Speed",
+    "text": "Speed\nEstimated cycles per letter at 48 MHz:\n\n\n\n\n\n\n\nPart\nCycles\n\n\n\n\nMultiply-accumulates: (12Ld² + Vd + 2LTd) / 8 lanes = 104,128 / 8\n13,016\n\n\n5 RMSNorms × 128\n640\n\n\n8 softmaxes (4 heads × 2 layers) × 50\n400\n\n\n~70 instructions × ~16 cycles of start-up and drain\n1,120\n\n\nTotal\n~15,200 cycles = 0.32 ms\n\n\n\nA 15-letter word therefore needs about 5 ms of computation, which a user can’t notice. About 85% of the cycles are multiply-accumulates. For comparison, gateGPT runs a model 12 times smaller (8,664 parameters) in 14.5 to 18.6 µs per letter, but its multipliers are idle 85 to 88% of the time. We run a larger model on a device with 13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency."
+  },
+  {
+    "objectID": "results.html#fpga-resources-and-timing",
+    "href": "results.html#fpga-resources-and-timing",
+    "title": "Results",
+    "section": "FPGA resources and timing",
+    "text": "FPGA resources and timing\nThe matrix-vector datapath alone, which does nearly all of the arithmetic, uses 1,309 of 5,280 LUTs (25%) and 631 flip-flops (12%), along with all 8 DSP blocks and all 4 SPRAM blocks. It meets 48 MHz with no setup or hold violations."
+  },
+  {
+    "objectID": "results.html#sample-output",
+    "href": "results.html#sample-output",
+    "title": "Results",
+    "section": "Sample output",
+    "text": "Sample output\n\n\n\n\n\n\n\nNoteTo do\n\n\n\nSummary, complete-design resources and timing, measured speed and sample output."
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "iCE40 Transformer Accelerator",
+    "section": "",
+    "text": "We built a text generator in which an iCE40UP5K FPGA runs a two-layer character-level transformer based on Andrej Karpathy’s microgpt. A user types the start of a name on a PS/2 keyboard and presses Enter; the system completes the name on a VGA monitor with no perceptible delay. An STM32L432KC microcontroller loads the model into the FPGA at power-up, sends the letters over SPI, and samples each next letter from the scores the FPGA returns. On the FPGA, a sequencer runs the model as a program of vector instructions on eight multiply-accumulate lanes, and a VGA text controller draws typed letters in white and generated letters in green."
+  },
+  {
+    "objectID": "index.html#abstract",
+    "href": "index.html#abstract",
+    "title": "iCE40 Transformer Accelerator",
+    "section": "",
+    "text": "We built a text generator in which an iCE40UP5K FPGA runs a two-layer character-level transformer based on Andrej Karpathy’s microgpt. A user types the start of a name on a PS/2 keyboard and presses Enter; the system completes the name on a VGA monitor with no perceptible delay. An STM32L432KC microcontroller loads the model into the FPGA at power-up, sends the letters over SPI, and samples each next letter from the scores the FPGA returns. On the FPGA, a sequencer runs the model as a program of vector instructions on eight multiply-accumulate lanes, and a VGA text controller draws typed letters in white and generated letters in green."
+  },
+  {
+    "objectID": "index.html#demo",
+    "href": "index.html#demo",
+    "title": "iCE40 Transformer Accelerator",
+    "section": "Demo",
+    "text": "Demo\n\n\n\n\nPhoto of the finished design\n\nPhoto\n\n\n\n\nDemo video\n\nVideo"
+  },
+  {
+    "objectID": "index.html#explore-the-report",
+    "href": "index.html#explore-the-report",
+    "title": "iCE40 Transformer Accelerator",
+    "section": "Explore the report",
+    "text": "Explore the report\n\n  \n    \n    Block Diagram & Schematics\n    How the MCU, FPGA, keyboard and monitor\n      connect\n  \n  \n    \n    New Hardware\n    VGA, PS/2, sysDSP, SPRAM, PLL and the\n      RNG\n  \n  \n    \n    FPGA Design\n    The vector processor, its instruction set\n      and the VGA display\n  \n  \n    \n    MCU Design\n    Model loading, keyboard, sampling and the\n      screen\n  \n  \n    \n    Results\n    Correctness, speed, resources and sample\n      names\n  \n  \n    \n    BOM (Bill of Materials)\n    Parts beyond the E155 kit, with\n      costs\n  \n  \n    \n    Source Code\n    Commented SystemVerilog, C and Python, with\n      a README\n  \n  \n    \n    References\n    Sources, acknowledgements and team\n      bios\n  \n  \n    \n    Guides\n    Techniques future E155 students can\n      reuse"
+  },
+  {
+    "objectID": "index.html#specifications",
+    "href": "index.html#specifications",
+    "title": "iCE40 Transformer Accelerator",
+    "section": "Specifications",
+    "text": "Specifications\n\nThe VGA monitor displays text with no visible flicker.\nLetters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.\nAt power-up, the MCU loads the model into the FPGA without user intervention.\nPressing Enter generates a complete word that begins with the typed prefix and displays it on the next line. An empty prefix generates a word from scratch.\nThe typed prefix and the generated letters are shown in different colors.\nThere is no perceptible delay between pressing Enter and the word appearing.\nEach generated word ends when the model produces its end-of-word symbol or reaches the maximum word length, whichever comes first.\nPressing Enter repeatedly with the same prefix produces different words.\nWhen the display is full, earlier words scroll off the top so that the newest word is visible.\nFor a set of test prefixes, the output scores the FPGA computes match the reference model exactly, in simulation and on hardware.\n\nSee Results for which specifications were met."
+  },
+  {
+    "objectID": "index.html#system-at-a-glance",
+    "href": "index.html#system-at-a-glance",
+    "title": "iCE40 Transformer Accelerator",
+    "section": "System at a glance",
+    "text": "System at a glance\n\n\n\n\n\n\nFigure 1: System block diagram\n\n\n\nThe MCU reads the keyboard and sends each letter to the FPGA over SPI. The FPGA runs the transformer and returns 27 scores, one per letter plus the end-of-word symbol. The MCU samples the next letter from those scores and writes it to the FPGA’s text buffer, which the VGA controller draws on the monitor."
+  },
+  {
+    "objectID": "fpga.html",
+    "href": "fpga.html",
+    "title": "FPGA Design",
+    "section": "",
+    "text": "The FPGA holds two independent subsystems: a transformer vector processor at 48 MHz, clocked by the iCE40’s internal oscillator, and a VGA text controller at 25.125 MHz, clocked by a PLL on the UPduino’s 12 MHz oscillator. An SPI slave and command decoder connect both to the MCU."
+  },
+  {
+    "objectID": "fpga.html#overview",
+    "href": "fpga.html#overview",
+    "title": "FPGA Design",
+    "section": "",
+    "text": "The FPGA holds two independent subsystems: a transformer vector processor at 48 MHz, clocked by the iCE40’s internal oscillator, and a VGA text controller at 25.125 MHz, clocked by a PLL on the UPduino’s 12 MHz oscillator. An SPI slave and command decoder connect both to the MCU."
+  },
+  {
+    "objectID": "fpga.html#the-model",
+    "href": "fpga.html#the-model",
+    "title": "FPGA Design",
+    "section": "The model",
+    "text": "The model\n\n\n\nParameter\nValue\n\n\n\n\nLayers\n2\n\n\nWidth d\n64\n\n\nAttention heads\n4, of width 16\n\n\nMLP width\n256 (4d)\n\n\nContext length T\n16 letters\n\n\nVocabulary V\n27 symbols (26 letters + start/end)\n\n\nWeights and K/V cache entries\n8-bit\n\n\nActivations\n16-bit\n\n\nAccumulators\n32-bit\n\n\n\nThe model has 12Ld² + (2V + T)d = 102,784 weights, counted as in Kaplan et al., Table 1, plus V·d for an output layer separate from the letter embedding, as in microgpt."
+  },
+  {
+    "objectID": "fpga.html#instruction-set",
+    "href": "fpga.html#instruction-set",
+    "title": "FPGA Design",
+    "section": "Instruction set",
+    "text": "Instruction set\nA sequencer fetches coarse-grained vector instructions from a 256 × 48-bit program memory and dispatches each one to an execution unit, which pulses done when it finishes. The program for one letter is 54 instructions.\n\n\n\nOpcode\nInstruction\nUnit\n\n\n\n\n0\nHALT\nsequencer\n\n\n1\nEMBED\nvecop\n\n\n2\nMATVEC\nmatrix-vector engine\n\n\n3\nKVSTORE\nkv_store\n\n\n4\nVADD\nvecop\n\n\n5\nVMUL\nvecop\n\n\n6\nVRELU\nvecop\n\n\n7\nRMSNORM\nrmsnorm_unit\n\n\n8\nSOFTMAX\nsoftmax_unit\n\n\n\nEach instruction holds a 4-bit opcode, 7-bit source and destination vector-register addresses (in units of 8 words), a 14-bit SPRAM row, row and column counts, a 4-bit requantization shift and 2 flag bits. When the MCU sends a letter, the program passes once through every layer, caches that letter’s attention keys and values, writes the 27 output scores to the score buffer and raises DONE. The full encoding is in section 3 of docs/interface_spec.md."
+  },
+  {
+    "objectID": "fpga.html#execution-units",
+    "href": "fpga.html#execution-units",
+    "title": "FPGA Design",
+    "section": "Execution units",
+    "text": "Execution units\n\nMatrix-vector engine\nEight lanes, each a sysDSP block, compute eight rows of a matrix-vector product at once. Every cycle the lanes share one 16-bit activation while each reads its own 8-bit weight from one 64-bit SPRAM word. Each lane accumulates in 32 bits; the longest sum, 256 terms, fits easily. A requantizer rounds, shifts and saturates the results back to 16 bits. The RMSNorm and softmax units borrow lane 0 for their multiplies.\n\n\n\nElement-wise unit (vecop) and KV store\n\n\n\nRMSNorm and softmax\nBoth are fixed-point and bit-exact with the integer reference model. They use 256-entry lookup tables with power-of-two scaling in place of square roots, exponentials and division. Against floating point, this costs only 0.002 nats of validation loss."
+  },
+  {
+    "objectID": "fpga.html#memories",
+    "href": "fpga.html#memories",
+    "title": "FPGA Design",
+    "section": "Memories",
+    "text": "Memories\n\n\n\n\n\n\n\n\nMemory\nSize\nContents\n\n\n\n\nSPRAM\n4 × 256 Kb = 128 KB, as 64-bit words\n102,784 B of weights + 4,096 B of K/V cache (82% full)\n\n\nVector registers\n1,024 × 16 bits, 8 EBR (copied for two read ports)\nactivations\n\n\nProgram memory\n256 × 48 bits, 3 EBR\nthe 54-instruction program\n\n\nLookup tables\n3 × 256 × 16 bits, 3 EBR\nexp, reciprocal, reciprocal square root\n\n\nScore buffer\n32 × 16 bits, 1 EBR\nthe 27 output scores\n\n\nText buffer\n40 × 15 cells × 8 bits, 2 EBR\ncharacters and color bits\n\n\nFont ROM\n128 glyphs × 16 rows × 8 bits, 4 EBR\nthe font\n\n\n\nSPRAM can’t be initialized from the bitstream, so the MCU writes the weights at power-up. The lookup tables, font and program memory contents come from the bitstream."
+  },
+  {
+    "objectID": "fpga.html#vga-text-display",
+    "href": "fpga.html#vga-text-display",
+    "title": "FPGA Design",
+    "section": "VGA text display",
+    "text": "VGA text display\nA timing generator produces 640 × 480 at 60 Hz from the 25.125 MHz pixel clock. The renderer looks up each character in the text buffer, then its glyph row in the font ROM, and draws each glyph at twice its size, white for typed letters and green for generated ones. A scroll register, passed from the processor clock domain through a two-flip-flop synchronizer and loaded during vertical blanking, sets which buffer row appears at the top of the screen."
+  },
+  {
+    "objectID": "fpga.html#timing-closure",
+    "href": "fpga.html#timing-closure",
+    "title": "FPGA Design",
+    "section": "Timing closure",
+    "text": "Timing closure\nThe matrix-vector datapath first reached 44.5 MHz. After we pipelined the requantizer and duplicated a high-fanout enable signal, it met 48 MHz with no setup or hold violations (about 0.04 ns of slack)."
+  },
+  {
+    "objectID": "fpga.html#verification",
+    "href": "fpga.html#verification",
+    "title": "FPGA Design",
+    "section": "Verification",
+    "text": "Verification\n\n\n\n\n\n\n\nNoteTo do\n\n\n\ngpt_top block diagram, vecop and KV store, RMSNorm and softmax details, complete-design timing and the verification section."
+  },
+  {
+    "objectID": "bom.html",
+    "href": "bom.html",
+    "title": "BOM (Bill of Materials)",
+    "section": "",
+    "text": "Parts beyond the standard E155 kit (UPduino iCE40UP5K board, Nucleo-L432KC, breadboard, resistors and wires).\n\n\n\n\n\n\n\n\nItem\nPart number\nTotal\n\n\n\n\nVGA monitor and cable\nTBD\nStockroom\n\n\nHD15 female solder-cup connector (if the stockroom has none)\nNorcomp 180-M15-203L001\n$7.50\n\n\nPS/2 female breakout, breadboard-compatible\nmDIN6-F-BO-V2A (connector soldered)\n$7.88\n\n\nPS/2 keyboard (native PS/2, not USB with an adapter)\nMC-689PS2\n$14.20\n\n\nTotal\n\n$29.58\n\n\n\n\n\n\n Back to top"
+  },
+  {
+    "objectID": "guides.html#using-the-ice40up5k-spram-and-dsp-blocks",
+    "href": "guides.html#using-the-ice40up5k-spram-and-dsp-blocks",
+    "title": "Guides for Future Students",
+    "section": "Using the iCE40UP5K SPRAM and DSP blocks",
+    "text": "Using the iCE40UP5K SPRAM and DSP blocks"
+  },
+  {
+    "objectID": "guides.html#simulating-lattice-primitives-in-icarus-verilog",
+    "href": "guides.html#simulating-lattice-primitives-in-icarus-verilog",
+    "title": "Guides for Future Students",
+    "section": "Simulating Lattice primitives in Icarus Verilog",
+    "text": "Simulating Lattice primitives in Icarus Verilog"
+  },
+  {
+    "objectID": "guides.html#running-radiant-builds-from-a-tcl-script",
+    "href": "guides.html#running-radiant-builds-from-a-tcl-script",
+    "title": "Guides for Future Students",
+    "section": "Running Radiant builds from a Tcl script",
+    "text": "Running Radiant builds from a Tcl script\n\n\n\n\n\n\n\nNoteTo do\n\n\n\nAll guides above."
+  },
+  {
+    "objectID": "mcu.html",
+    "href": "mcu.html",
+    "title": "MCU Design",
+    "section": "",
+    "text": "The MCU runs at 80 MHz. It stores the model’s weights and program in flash, loads them into the FPGA at power-up, reads the keyboard, samples each generated letter and manages the text on the screen. main.c selects one of four modes: the application, an SPI test, a PS/2 test and the hardware bring-up test.\n\n\n\n\n\n\n\nFile\nPurpose\n\n\n\n\nmain.c\nSets the 80 MHz clock and selects the mode\n\n\nfpga.c\nOne function per SPI command\n\n\nps2.c, ps2_decode.c\nClock-edge interrupt; decodes frames into keys\n\n\nmodel_load.c\nLoads the weights and program over SPI\n\n\ngenerate.c, sample.c\nGenerates a word; softmax over the 27 scores and sampling with the RNG\n\n\ndisplay.c\nTracks the write position and colors; scrolls\n\n\nbringup.c\nHardware bring-up test"
+  },
+  {
+    "objectID": "mcu.html#overview",
+    "href": "mcu.html#overview",
+    "title": "MCU Design",
+    "section": "",
+    "text": "The MCU runs at 80 MHz. It stores the model’s weights and program in flash, loads them into the FPGA at power-up, reads the keyboard, samples each generated letter and manages the text on the screen. main.c selects one of four modes: the application, an SPI test, a PS/2 test and the hardware bring-up test.\n\n\n\n\n\n\n\nFile\nPurpose\n\n\n\n\nmain.c\nSets the 80 MHz clock and selects the mode\n\n\nfpga.c\nOne function per SPI command\n\n\nps2.c, ps2_decode.c\nClock-edge interrupt; decodes frames into keys\n\n\nmodel_load.c\nLoads the weights and program over SPI\n\n\ngenerate.c, sample.c\nGenerates a word; softmax over the 27 scores and sampling with the RNG\n\n\ndisplay.c\nTracks the write position and colors; scrolls\n\n\nbringup.c\nHardware bring-up test"
+  },
+  {
+    "objectID": "mcu.html#spi-link-to-the-fpga",
+    "href": "mcu.html#spi-link-to-the-fpga",
+    "title": "MCU Design",
+    "section": "SPI link to the FPGA",
+    "text": "SPI link to the FPGA\nThe MCU is the SPI master in mode 0 at 5 MHz (80 MHz / 16), with chip select driven in software. The FPGA raises a separate DONE line when a letter’s program finishes. The command set (writing and reading SPRAM, writing the program, running a letter, reading the scores, writing characters and scrolling) is in section 7 of docs/interface_spec.md."
+  },
+  {
+    "objectID": "mcu.html#ps2-keyboard",
+    "href": "mcu.html#ps2-keyboard",
+    "title": "MCU Design",
+    "section": "PS/2 keyboard",
+    "text": "PS/2 keyboard\nAn EXTI interrupt fires on each falling edge of the keyboard clock and reads one data bit; TIM2, free-running at 1 MHz, timestamps the edges. Decoded keys go into a ring buffer that the main loop reads."
+  },
+  {
+    "objectID": "mcu.html#generation-and-sampling",
+    "href": "mcu.html#generation-and-sampling",
+    "title": "MCU Design",
+    "section": "Generation and sampling",
+    "text": "Generation and sampling\nTo generate a word, the MCU sends the prefix one letter at a time, then repeatedly reads the 27 scores, applies softmax in floating point and samples the next letter using the hardware RNG. It stops at the end-of-word symbol or the maximum word length of 15 letters."
+  },
+  {
+    "objectID": "mcu.html#vga-text-output",
+    "href": "mcu.html#vga-text-output",
+    "title": "MCU Design",
+    "section": "VGA text output",
+    "text": "VGA text output\ndisplay.c keeps a cursor on the 40 × 15 grid, writes typed letters in white and generated letters in green, and when the screen is full scrolls by clearing the top row and moving the FPGA’s scroll register, so the text buffer is used as a ring."
+  },
+  {
+    "objectID": "mcu.html#testing",
+    "href": "mcu.html#testing",
+    "title": "MCU Design",
+    "section": "Testing",
+    "text": "Testing\n\n\n\n\n\n\n\nNoteTo do\n\n\n\nPS/2 decoding, sampling temperature and testing."
+  },
+  {
+    "objectID": "system.html",
+    "href": "system.html",
+    "title": "Block Diagram & Schematics",
+    "section": "",
+    "text": "Figure 1: System block diagram. The STM32L432KC reads the PS/2 keyboard and drives the iCE40UP5K over SPI. Inside the FPGA, the transformer vector processor runs at 48 MHz from the internal oscillator, and the VGA text controller runs at 25.125 MHz from a PLL on the 12 MHz board oscillator. Click to enlarge.\n\n\n\nA typed letter goes from the keyboard to the MCU, which sends a RUN command over SPI. The FPGA’s sequencer steps through the model program on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples the next letter, and writes it to the text buffer with WRITE_CHAR. The VGA text controller draws the buffer on the monitor."
+  },
+  {
+    "objectID": "system.html#system-block-diagram",
+    "href": "system.html#system-block-diagram",
+    "title": "Block Diagram & Schematics",
+    "section": "",
+    "text": "Figure 1: System block diagram. The STM32L432KC reads the PS/2 keyboard and drives the iCE40UP5K over SPI. Inside the FPGA, the transformer vector processor runs at 48 MHz from the internal oscillator, and the VGA text controller runs at 25.125 MHz from a PLL on the 12 MHz board oscillator. Click to enlarge.\n\n\n\nA typed letter goes from the keyboard to the MCU, which sends a RUN command over SPI. The FPGA’s sequencer steps through the model program on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples the next letter, and writes it to the text buffer with WRITE_CHAR. The VGA text controller draws the buffer on the monitor."
+  },
+  {
+    "objectID": "system.html#schematics",
+    "href": "system.html#schematics",
+    "title": "Block Diagram & Schematics",
+    "section": "Schematics",
+    "text": "Schematics\n\n\n\n\n\n\nFigure 2: Wiring schematic. The PS/2 socket connects to the Nucleo-L432KC (clock on PA8, data on PB1, 4.7 kΩ pull-ups to 5 V). The Nucleo is the SPI master to the UPduino (SCK, MOSI, MISO, CS_N) and the UPduino signals DONE back. The UPduino drives the VGA HD15 connector: HSYNC and VSYNC directly, red, green and blue through 270 Ω resistors. Click to enlarge.\n\n\n\nThe 270 Ω series resistors and the monitor’s 75 Ω input termination form a divider that brings the 3.3 V FPGA outputs down to about 0.7 V, the full-scale level of an analog VGA color input. Pin assignments are listed in sections 7 and 8 of docs/interface_spec.md."
+  },
+  {
+    "objectID": "system.html#division-of-work",
+    "href": "system.html#division-of-work",
+    "title": "Block Diagram & Schematics",
+    "section": "Division of work",
+    "text": "Division of work\nInference is a long sequence of multiply-accumulates, and its speed depends on how fast weights reach the multipliers. The single-issue Cortex-M4 spends several instructions per operation loading, unpacking and multiplying each weight, while the FPGA reads the full 64-bit width of its SPRAM every cycle and feeds eight multipliers at once. The FPGA therefore runs the model, and the MCU handles everything around it: the keyboard, loading the model, sampling each letter and managing the text on the screen."
+  },
+  {
+    "objectID": "system.html#new-hardware",
+    "href": "system.html#new-hardware",
+    "title": "Block Diagram & Schematics",
+    "section": "New hardware",
+    "text": "New hardware\n\nVGA monitor\nThe FPGA generates 640 × 480 VGA at 60 Hz from a 25.125 MHz pixel clock. The screen is a 40 × 15 grid of characters, each an 8 × 16 glyph drawn at twice its size. Each cell stores a 7-bit character and one color bit, so typed letters appear in white and generated letters in green. The red, green and blue outputs each go through a 270 Ω resistor into the monitor’s 75 Ω input, which brings 3.3 V down to the 0.7 V full-scale level of an analog VGA input.\n\n\n\nPS/2 keyboard\nA native PS/2 keyboard (not USB with an adapter) connects through a mini-DIN-6 breakout. The keyboard drives a clock and a data line, each pulled up to 5 V through 4.7 kΩ. The MCU takes an interrupt on every falling edge of the clock, reads one data bit, and decodes the 11-bit frames into scan codes and then into keys.\n\n\n\niCE40UP5K resources beyond the labs\n\nsysDSP: each of the 8 DSP blocks is the multiply-accumulator for one lane of the matrix-vector engine.\nSPRAM: the four 256 Kb blocks (128 KB) hold the weights and the attention cache. The bitstream cannot initialize SPRAM, so the MCU writes the weights over SPI at power-up.\nEBR: the block RAMs hold the vector registers, the program, the exponential, reciprocal and reciprocal-square-root lookup tables, the score buffer, the font and the character grid.\nPLL: the pixel clock comes from a PLL driven by the UPduino’s 12 MHz oscillator; the processor runs at 48 MHz from the internal oscillator.\n\n\n\nSTM32L432KC resources beyond the labs\n\nRNG: the hardware random number generator supplies true randomness for sampling, so pressing Enter repeatedly with the same prefix produces different words."
+  }
+]
