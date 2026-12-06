@@ -94,11 +94,21 @@ cd mem && vvp -n ../vga_demo_top_tb.vvp
 
 ## Bring-up
 
-`python tools/make_bringup.py` (from the repository root, after `python model/export.py`) writes `fpga/mem/bringup_vreg.mem` (the register file before the output-layer MATVEC for BOS at position 0), `fpga/mem/bringup_prog.mem` (that MATVEC and HALT), `fpga/mem/bringup_text.mem` (the power-up screen) and `mcu/src/bringup_data.h`. They are not gitignored, so the hardware can be built without Python. The bitstream from `fpga/syn/gpt_top/build.tcl` is `gpt_top` with `VREG_INIT = "bringup_vreg.mem"` and `TEXT_INIT = "bringup_text.mem"`. `gpt_top_tb` runs the bring-up sequence on it; it also reads `spram.mem` and `sim/vectors/prefix_empty/pos0_scores.mem`, which come from `python model/export.py`. Run `vvp` from `fpga/mem`:
+`python tools/make_bringup.py` (from the repository root, after `python model/export.py`) writes `fpga/mem/bringup_vreg.mem` (the register file before the output-layer MATVEC for BOS at position 0), `fpga/mem/bringup_prog.mem` (that MATVEC and HALT), `fpga/mem/bringup_text.mem` (the power-up screen) and `mcu/src/bringup_data.h`. They are not gitignored, so the hardware can be built without Python. `fpga/syn/gpt_top/build.tcl` builds the demo bitstream (no preloads) by default, and with `GPT_BUILD=bringup` the bring-up bitstream, `gpt_top` with `VREG_INIT = "bringup_vreg.mem"` and `TEXT_INIT = "bringup_text.mem"`.
+
+## Whole-program test (`gpt_top_tb`)
+
+`gpt_top_tb` runs once per build configuration. Both need `spram.mem`, `prog.mem` and `sim/vectors/` from `python model/export.py`, and both check WRITE_CHAR into the text buffer and the hsync period.
+
+- Demo build (default, no preloads): loads `spram.mem` into the four SP256K models and `prog.mem` into the program memory by back door. For each prefix in `sim/vectors/` it zeroes the KV region (0x3280 to 0x347F) and the vector registers, the reference model's starting state, then sends RUN for BOS at position 0 and for each letter over SPI, waits for DONE and reads the scores with READ_SCORES, as `mcu/src/fpga.c` does. After each position it compares the 27 scores with `pos<p>_scores.mem` and the KV region with `pos<p>_kv.mem`. It then runs `em` again without zeroing, after `zoe` has filled one more position, and checks the scores, as `generate()` relies on. On a mismatch it prints the prefix, position, index, expected and actual values, and the first instruction after which the vector registers differ from `pos<p>_vreg.mem`. It prints the core clock cycles from the RUN pulse to DONE for every position: 17,475 (364.06 us at 48 MHz) for every position with the current program. About a minute in Icarus.
+- Bring-up build (`-DBRINGUP`, with the bring-up preloads): PLL lock, output-layer weights written and read back over SPI, the two-instruction program run twice with DONE timing, and the scores against `prefix_empty/pos0_scores.mem`.
+
+Run `vvp` from `fpga/mem`:
 
 ```
 iverilog -g2012 -o gpt_top_tb.vvp rtl/gpt_pkg.sv sim/tb/gpt_top_tb.sv rtl/gpt_top.sv rtl/ctrl/*.sv rtl/exec/*.sv rtl/mem/*.sv rtl/vga/*.sv sim/models/HSOSC.sv sim/models/PLL_B.sv sim/models/SP256K.sv sim/models/pmi_dsp.sv sim/models/spi_master_bfm.sv
-cd mem && vvp -n ../gpt_top_tb.vvp
+iverilog -g2012 -DBRINGUP -o gpt_top_tb_bringup.vvp rtl/gpt_pkg.sv sim/tb/gpt_top_tb.sv rtl/gpt_top.sv rtl/ctrl/*.sv rtl/exec/*.sv rtl/mem/*.sv rtl/vga/*.sv sim/models/HSOSC.sv sim/models/PLL_B.sv sim/models/SP256K.sv sim/models/pmi_dsp.sv sim/models/spi_master_bfm.sv
+cd mem && vvp -n ../gpt_top_tb.vvp && vvp -n ../gpt_top_tb_bringup.vvp
 ```
 
 ## Host C tests

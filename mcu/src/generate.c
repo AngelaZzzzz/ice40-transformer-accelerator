@@ -8,18 +8,41 @@
 // at most max_out - 1 of them), GENERATE_TIMEOUT if DONE does not rise, or
 // GENERATE_INVALID for a prefix with characters outside a to z or more
 // than 15 letters, or max_out < 1.
+//
+// generate_timing reports the FPGA compute time of each run in the last
+// call: from the end of the RUN frame to DONE, which leaves out about 1 us
+// between the run pulse and chip select rising.
 
 #include "generate.h"
 #include "fpga.h"
 #include "sample.h"
+#include "timing.h"
 
 #define BOS             26
 #define N_SCORES        27
 #define DONE_TIMEOUT_US 5000
 
+static generate_timing_t last_timing;
+
 static int run_token(uint8_t token, uint8_t pos) {
     fpga_run(token, pos);
-    return fpga_wait_done(DONE_TIMEOUT_US);
+    uint32_t start = timing_cycles();
+    int done = fpga_wait_done(DONE_TIMEOUT_US);
+    uint32_t elapsed = timing_elapsed_us(start);
+
+    if (last_timing.runs == 0 || elapsed < last_timing.min_us) {
+        last_timing.min_us = elapsed;
+    }
+    if (elapsed > last_timing.max_us) {
+        last_timing.max_us = elapsed;
+    }
+    last_timing.total_us += elapsed;
+    last_timing.runs++;
+    return done;
+}
+
+void generate_timing(generate_timing_t *timing) {
+    *timing = last_timing;
 }
 
 int generate(const char *prefix, char *out, int max_out) {
@@ -27,6 +50,7 @@ int generate(const char *prefix, char *out, int max_out) {
     int length = 0;
     int count = 0;
 
+    last_timing = (generate_timing_t) {0};
     if (max_out < 1) {
         return GENERATE_INVALID;
     }

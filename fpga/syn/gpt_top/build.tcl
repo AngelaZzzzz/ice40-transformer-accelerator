@@ -1,42 +1,61 @@
 # build.tcl
 #   gpt_top build: synthesis, map, place-and-route and bitstream for the
 #   iCE40UP5K at a 48 MHz core clock, with fpga/constraints/gpt_top.pdc.
-#   The vector registers and text buffer are preloaded from
-#   bringup_vreg.mem and bringup_text.mem (python tools/make_bringup.py)
-#   for the MCU bring-up test. Run from any directory with
+#   The environment variable GPT_BUILD selects the variant:
+#     demo     (default) no preloads; the MCU loads the model at power-up
+#     bringup  vector registers and text buffer preloaded from
+#              bringup_vreg.mem and bringup_text.mem
+#              (python tools/make_bringup.py) for the MCU bring-up test
+#   Run from any directory with
 #     radiantc fpga/syn/gpt_top/build.tcl
-#   Results (not committed) are in build/impl_1/:
+#   or, for the bring-up variant (bash; in PowerShell set $env:GPT_BUILD)
+#     GPT_BUILD=bringup radiantc fpga/syn/gpt_top/build.tcl
+#   Results (not committed) are in build/<variant>/impl_1/:
 #     gpt_top_impl_1.bin  bitstream to program
 #     gpt_top_impl_1.mrp  resource usage (8 DSP, 4 SPRAM expected)
 #     gpt_top_impl_1.twr  timing report
 #   The memory images in fpga/mem are copied next to the project so
 #   $readmemh finds them.
 
+if {[info exists ::env(GPT_BUILD)]} {
+    set variant $::env(GPT_BUILD)
+} else {
+    set variant demo
+}
+if {$variant ni {demo bringup}} {
+    error "GPT_BUILD must be demo or bringup, got '$variant'"
+}
+
 set here [file dirname [file normalize [info script]]]
 set rtl  [file normalize [file join $here .. .. rtl]]
 set mem  [file normalize [file join $here .. .. mem]]
 set pdc  [file normalize [file join $here .. .. constraints gpt_top.pdc]]
-set out  [file join $here build]
+set out  [file join $here build $variant]
 
 file delete -force $out
 file mkdir [file join $out impl_1]
 
-# Copy of the top with the bring-up preloads as parameter defaults
-set f [open [file join $rtl gpt_top.sv] r]
-set src [read $f]
-close $f
-regsub {parameter VREG_INIT = ""} $src \
-    {parameter VREG_INIT = "bringup_vreg.mem"} src
-regsub {parameter TEXT_INIT = ""} $src \
-    {parameter TEXT_INIT = "bringup_text.mem"} src
-set top [file join $out gpt_top.sv]
-set f [open $top w]
-puts -nonewline $f $src
-close $f
+set images {font.mem exp_lut.mem recip_lut.mem rsqrt_lut.mem}
+if {$variant eq "bringup"} {
+    # Copy of the top with the bring-up preloads as parameter defaults
+    set f [open [file join $rtl gpt_top.sv] r]
+    set src [read $f]
+    close $f
+    regsub {parameter VREG_INIT = ""} $src \
+        {parameter VREG_INIT = "bringup_vreg.mem"} src
+    regsub {parameter TEXT_INIT = ""} $src \
+        {parameter TEXT_INIT = "bringup_text.mem"} src
+    set top [file join $out gpt_top.sv]
+    set f [open $top w]
+    puts -nonewline $f $src
+    close $f
+    lappend images bringup_vreg.mem bringup_text.mem
+} else {
+    set top [file join $rtl gpt_top.sv]
+}
 
 # Memory images where synthesis looks for them
-foreach m {font.mem exp_lut.mem recip_lut.mem rsqrt_lut.mem
-           bringup_vreg.mem bringup_text.mem} {
+foreach m $images {
     file copy -force [file join $mem $m] $out
     file copy -force [file join $mem $m] [file join $out impl_1]
 }
