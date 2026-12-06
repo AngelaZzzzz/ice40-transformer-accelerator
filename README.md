@@ -28,6 +28,7 @@ E155 final project: a 2-layer character-level transformer running on an iCE40UP5
 | `model/golden/` | small Python models of single instructions | Angela |
 | `mcu/` | MCU firmware | both |
 | `tools/` | helper scripts | |
+| `website/` | project report website (Quarto, published to GitHub Pages) | both |
 | `tools/make_bringup.py` | bring-up memory images and `mcu/src/bringup_data.h` | Zach |
 
 Generated files (test vectors, `spram.mem`, `prog.mem`, build output) are not committed; see `.gitignore`.

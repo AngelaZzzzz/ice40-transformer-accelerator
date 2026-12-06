@@ -5,21 +5,34 @@ subtitle: "Block diagram, schematics and the new hardware"
 
 ## System block diagram
 
-![System block diagram](images/system_block_diagram.png){#fig-system}
+![System block diagram. The STM32L432KC reads the PS/2 keyboard and
+drives the iCE40UP5K over SPI. Inside the FPGA, the transformer vector
+processor runs at 48 MHz from the internal oscillator, and the VGA text
+controller runs at 25.125 MHz from a PLL on the 12 MHz board
+oscillator. Click to enlarge.](images/system_block_diagram.png){#fig-system}
 
-<!-- TODO: describe the data flow: keyboard -> MCU -> SPI -> FPGA
-accelerator -> scores -> MCU sampling -> SPI text writes -> VGA -->
+A typed letter goes from the keyboard to the MCU, which sends a RUN
+command over SPI. The FPGA's sequencer steps through the model program
+on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and
+raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples
+the next letter, and writes it to the text buffer with WRITE_CHAR. The
+VGA text controller draws the buffer on the monitor.
+
+<!-- TODO: expand the data flow description if needed -->
 
 ## Schematics
 
-<!-- TODO: full wiring schematic (UPduino, STM32L432KC Nucleo, PS/2
-connector, VGA HD15 with 270 ohm resistors, OSC jumper R16, reset
-button, LED). Pin tables are in docs/interface_spec.md sections 7 and 8. -->
+![Wiring schematic. The PS/2 socket connects to the Nucleo-L432KC
+(clock on PA8, data on PB1, 4.7 kΩ pull-ups to 5 V). The Nucleo is the
+SPI master to the UPduino (SCK, MOSI, MISO, CS_N) and the UPduino
+signals DONE back. The UPduino drives the VGA HD15 connector: HSYNC and
+VSYNC directly, red, green and blue through 270 Ω resistors. Click to
+enlarge.](images/system_schematic.png){#fig-schematic}
 
-::: {.callout-note}
-## To do
-Schematic.
-:::
+The 270 Ω series resistors and the monitor's 75 Ω input termination
+form a divider that brings the 3.3 V FPGA outputs down to about 0.7 V,
+the full-scale level of an analog VGA color input. Pin assignments are
+listed in sections 7 and 8 of `docs/interface_spec.md`.
 
 ## New hardware
 

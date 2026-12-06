@@ -3,14 +3,13 @@ title: "Bill of Materials"
 toc: false
 ---
 
-<!-- TODO: fill in every part; mark parts supplied by the E155 kit or
-the stockroom -->
+Parts beyond the standard E155 kit (UPduino iCE40UP5K board,
+Nucleo-L432KC, breadboard, resistors and wires).
 
-| Item | Part number | Source | Quantity | Unit price | Total |
-|---|---|---|---|---|---|
-| | | | | | |
-
-::: {.callout-note}
-## To do
-Bill of materials.
-:::
+| Item | Part number | Total |
+|---|---|---:|
+| VGA monitor and cable | TBD | Stockroom |
+| HD15 female solder-cup connector (if the stockroom has none) | Norcomp 180-M15-203L001 | $7.50 |
+| PS/2 female breakout, breadboard-compatible | mDIN6-F-BO-V2A (connector soldered) | $7.88 |
+| PS/2 keyboard (native PS/2, not USB with an adapter) | MC-689PS2 | $14.20 |
+| **Total** | | **$29.58** |
