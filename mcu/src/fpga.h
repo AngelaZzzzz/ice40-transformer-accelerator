@@ -6,6 +6,22 @@
 
 #include <stdint.h>
 
+// FPGA core clock the bitstream was built for (GPT_CLK_MHZ in
+// fpga/syn/gpt_top/build.tcl). spi_slave requires SCK <= fclk / 8, so the
+// SPI1 divider is 2^(FPGA_SPI_BR + 1): 16 (5 MHz) at 48 MHz, 32 (2.5 MHz)
+// at 24 MHz, from the 80 MHz core clock.
+#ifndef FPGA_CLK_MHZ
+#define FPGA_CLK_MHZ 48
+#endif
+
+#if FPGA_CLK_MHZ == 48
+#define FPGA_SPI_BR 3
+#elif FPGA_CLK_MHZ == 24
+#define FPGA_SPI_BR 4
+#else
+#error "FPGA_CLK_MHZ must be 48 or 24"
+#endif
+
 void fpga_init(void);
 void fpga_write_spram(uint16_t addr, const uint8_t *bytes, uint32_t nwords);
 void fpga_read_spram(uint16_t addr, uint8_t *bytes, uint32_t nwords);

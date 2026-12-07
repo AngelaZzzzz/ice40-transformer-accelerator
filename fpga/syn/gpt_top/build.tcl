@@ -1,56 +1,88 @@
 # build.tcl
 #   gpt_top build: synthesis, map, place-and-route and bitstream for the
-#   iCE40UP5K at a 48 MHz core clock, with fpga/constraints/gpt_top.pdc.
-#   The environment variable GPT_BUILD selects the variant:
-#     demo     (default) the text buffer shows the power-up screen from
-#              bringup_text.mem; the MCU loads the model at power-up
-#     bringup  the vector registers are also preloaded from
-#              bringup_vreg.mem for the MCU bring-up test
-#              (both files from python tools/make_bringup.py)
+#   iCE40UP5K with fpga/constraints/gpt_top.pdc. Two environment variables
+#   select the build:
+#     GPT_BUILD    demo (default): the text buffer shows the power-up
+#                  screen from bringup_text.mem; the MCU loads the model
+#                  bringup: the vector registers are also preloaded from
+#                  bringup_vreg.mem, for the MCU bring-up test
+#                  (both files from python tools/make_bringup.py)
+#     GPT_CLK_MHZ  48 (default) or 24: core clock, from the HSOSC divider
+#                  (CLKHF_DIV) with the matching clk period constraint;
+#                  the MCU must be built with the same FPGA_CLK_MHZ
 #   Run from any directory with
 #     radiantc fpga/syn/gpt_top/build.tcl
-#   or, for the bring-up variant (bash; in PowerShell set $env:GPT_BUILD)
-#     GPT_BUILD=bringup radiantc fpga/syn/gpt_top/build.tcl
-#   Results (not committed) are in build/<variant>/impl_1/:
+#   or, for example (bash; in PowerShell set $env:GPT_CLK_MHZ)
+#     GPT_CLK_MHZ=24 radiantc fpga/syn/gpt_top/build.tcl
+#   Results (not committed) are in build/<variant>_<mhz>mhz/impl_1/:
 #     gpt_top_impl_1.bin  bitstream to program
 #     gpt_top_impl_1.mrp  resource usage (8 DSP, 4 SPRAM expected)
 #     gpt_top_impl_1.twr  timing report
 #   The memory images in fpga/mem are copied next to the project so
 #   $readmemh finds them.
 
-if {[info exists ::env(GPT_BUILD)]} {
-    set variant $::env(GPT_BUILD)
-} else {
-    set variant demo
+proc env_or {name default} {
+    if {[info exists ::env($name)]} {
+        return $::env($name)
+    }
+    return $default
 }
+
+proc set_default {src_name pattern replacement} {
+    upvar $src_name src
+    if {[regsub -- $pattern $src $replacement src] != 1} {
+        error "pattern not found once: $pattern"
+    }
+}
+
+set variant [env_or GPT_BUILD demo]
+set mhz     [env_or GPT_CLK_MHZ 48]
 if {$variant ni {demo bringup}} {
     error "GPT_BUILD must be demo or bringup, got '$variant'"
+}
+array set clkhf_div {48 0b00 24 0b01}
+array set clk_period {48 20.833 24 41.667}
+if {![info exists clkhf_div($mhz)]} {
+    error "GPT_CLK_MHZ must be 48 or 24, got '$mhz'"
 }
 
 set here [file dirname [file normalize [info script]]]
 set rtl  [file normalize [file join $here .. .. rtl]]
 set mem  [file normalize [file join $here .. .. mem]]
-set pdc  [file normalize [file join $here .. .. constraints gpt_top.pdc]]
-set out  [file join $here build $variant]
+set cons [file normalize [file join $here .. .. constraints gpt_top.pdc]]
+set out  [file join $here build ${variant}_${mhz}mhz]
 
 file delete -force $out
 file mkdir [file join $out impl_1]
 
-# Copy of the top with this variant's preloads as parameter defaults
+# Copy of the top with this build's parameter defaults
 set f [open [file join $rtl gpt_top.sv] r]
 set src [read $f]
 close $f
-regsub {parameter TEXT_INIT = ""} $src \
-    {parameter TEXT_INIT = "bringup_text.mem"} src
+set_default src {parameter TEXT_INIT = ""} \
+    {parameter TEXT_INIT = "bringup_text.mem"}
+set_default src {parameter CLKHF_DIV = "0b00"} \
+    "parameter CLKHF_DIV = \"$clkhf_div($mhz)\""
 set images {font.mem exp_lut.mem recip_lut.mem rsqrt_lut.mem
             bringup_text.mem}
 if {$variant eq "bringup"} {
-    regsub {parameter VREG_INIT = ""} $src \
-        {parameter VREG_INIT = "bringup_vreg.mem"} src
+    set_default src {parameter VREG_INIT = ""} \
+        {parameter VREG_INIT = "bringup_vreg.mem"}
     lappend images bringup_vreg.mem
 }
 set top [file join $out gpt_top.sv]
 set f [open $top w]
+puts -nonewline $f $src
+close $f
+
+# Copy of the constraints with this build's clk period
+set f [open $cons r]
+set src [read $f]
+close $f
+set_default src {-period 20\.833 \[get_nets clk\]} \
+    "-period $clk_period($mhz) \[get_nets clk\]"
+set pdc [file join $out gpt_top.pdc]
+set f [open $pdc w]
 puts -nonewline $f $src
 close $f
 

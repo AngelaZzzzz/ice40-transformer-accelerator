@@ -5,12 +5,14 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // VREG_INIT and TEXT_INIT, when set, preload the vector registers and the
-// text buffer at configuration (the bring-up build).
+// text buffer at configuration (the bring-up build). CLKHF_DIV sets the
+// core clock: "0b00" = 48 MHz, "0b01" = 24 MHz.
 
 module gpt_top
     import gpt_pkg::*;
     #(parameter VREG_INIT = "",
-      parameter TEXT_INIT = "")
+      parameter TEXT_INIT = "",
+      parameter CLKHF_DIV = "0b00")
     (input  logic rst_n,
      input  logic clk_12m,
      input  logic sck,
@@ -106,7 +108,7 @@ module gpt_top
     logic [10:0] font_addr;
 
     // Clocks and resets
-    HSOSC #(.CLKHF_DIV("0b00")) hf_osc(
+    HSOSC #(.CLKHF_DIV(CLKHF_DIV)) hf_osc(
         .CLKHFPU(1'b1),
         .CLKHFEN(1'b1),
         .CLKHF(clk)

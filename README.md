@@ -123,23 +123,20 @@ Testbenches that read memory files run `vvp` from `fpga/mem`.
 ### 3. FPGA bitstream (Lattice Radiant)
 
 ```sh
-radiantc fpga/syn/gpt_top/build.tcl                     # demo
+radiantc fpga/syn/gpt_top/build.tcl                     # demo, 48 MHz
 GPT_BUILD=bringup radiantc fpga/syn/gpt_top/build.tcl   # bring-up (bash)
+GPT_CLK_MHZ=24 radiantc fpga/syn/gpt_top/build.tcl      # demo, 24 MHz
 ```
 
-In PowerShell, set `$env:GPT_BUILD = "bringup"` before the bring-up build
-and remove it (`Remove-Item Env:GPT_BUILD`) before the demo build. Where
-`radiantc` is blocked (lab machines), open the Radiant GUI, then
-View > TCL Console, and run `source <repo>/fpga/syn/gpt_top/build.tcl`
-(for the bring-up build, first `set ::env(GPT_BUILD) bringup`; before the
-next demo build, `unset ::env(GPT_BUILD)`).
+Two environment variables select the build: `GPT_BUILD` (`demo`, the default, or `bringup`) and `GPT_CLK_MHZ` (`48`, the default, or `24`), the FPGA core clock. The clock option sets the HSOSC divider and the `clk` period constraint; a 24 MHz bitstream needs firmware built with `FPGA_CLK_MHZ=24` (section 4). In PowerShell, set `$env:GPT_BUILD = "bringup"` or `$env:GPT_CLK_MHZ = "24"` before the build and remove it (`Remove-Item Env:GPT_BUILD`) afterwards. Where `radiantc` is blocked (lab machines), open the Radiant GUI, then View > TCL Console, and run `source <repo>/fpga/syn/gpt_top/build.tcl` (first `set ::env(GPT_BUILD) bringup` or `set ::env(GPT_CLK_MHZ) 24` as needed, and `unset` them before the next default build).
 
 Both builds preload the power-up screen ("waiting for MCU"). The demo build has no other preloads: the MCU writes the weights and program over SPI at power-up. The bring-up build also preloads the vector registers for the MCU bring-up test.
 
 | Build | Bitstream |
 |---|---|
-| demo | `fpga/syn/gpt_top/build/demo/impl_1/gpt_top_impl_1.bin` |
-| bring-up | `fpga/syn/gpt_top/build/bringup/impl_1/gpt_top_impl_1.bin` |
+| demo, 48 MHz | `fpga/syn/gpt_top/build/demo_48mhz/impl_1/gpt_top_impl_1.bin` |
+| demo, 24 MHz | `fpga/syn/gpt_top/build/demo_24mhz/impl_1/gpt_top_impl_1.bin` |
+| bring-up | `fpga/syn/gpt_top/build/bringup_48mhz/impl_1/gpt_top_impl_1.bin` |
 
 The resource (`.mrp`) and timing (`.twr`) reports are in the same folder.
 Program the demo `.bin` into the UPduino flash with Radiant Programmer.
@@ -155,6 +152,8 @@ to the Nucleo. `MODE` in `mcu/src/main.c` selects the program:
 | `MODE_SPI_TEST` (1) | SPI link test |
 | `MODE_PS2_TEST` (2) | Prints decoded keys to the debug terminal |
 | `MODE_BRINGUP` (3) | Hardware bring-up: loads and verifies the weights, runs the output layer on the FPGA and compares the scores with the Python model (needs the bring-up bitstream) |
+
+The FPGA core clock the firmware expects is `FPGA_CLK_MHZ` in `mcu/src/fpga.h` (48 by default; 24 selects SPI divider 32, 2.5 MHz SCK). For a 24 MHz bitstream, add `FPGA_CLK_MHZ=24` to the project's Preprocessor Definitions option (Code, Preprocessor) in the configuration being built.
 
 For per-word timing over the debug console, add `TIMING_REPORT` to the
 project's Preprocessor Definitions option (Code, Preprocessor) in the

@@ -14,6 +14,7 @@
 //   two-instruction program run twice with DONE timing, scores against
 //   prefix_empty/pos0_scores.mem.
 //   Both: WRITE_CHAR into the text buffer and the hsync period.
+//   +define+CLK_24MHZ selects the 24 MHz core clock and 2.5 MHz SCK.
 //   Run vvp from fpga/mem.
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -50,7 +51,16 @@ module gpt_top_tb();
     localparam int N_PREFIXES = 7;
     localparam int BOS = 26;
     localparam int SEQ_ISSUE = 3;
-    localparam real CLK_NS = 1000.0 / 48.0;
+`ifdef CLK_24MHZ
+    localparam CLKHF_DIV = "0b01";
+    localparam real CLK_MHZ = 24.0;
+    localparam real SPI_HALF_NS = 200.0;
+`else
+    localparam CLKHF_DIV = "0b00";
+    localparam real CLK_MHZ = 48.0;
+    localparam real SPI_HALF_NS = 100.0;
+`endif
+    localparam real CLK_NS = 1000.0 / CLK_MHZ;
     localparam real DONE_LIMIT_NS = 5000000.0;
 
     logic [47:0] program_words [0:N_INSTR-1];
@@ -72,7 +82,8 @@ module gpt_top_tb();
 
     gpt_top #(
         .VREG_INIT(VREG_INIT),
-        .TEXT_INIT(TEXT_INIT)
+        .TEXT_INIT(TEXT_INIT),
+        .CLKHF_DIV(CLKHF_DIV)
     ) dut(
         .rst_n(rst_n),
         .clk_12m(clk_12m),
@@ -88,7 +99,7 @@ module gpt_top_tb();
         .vga_b(vga_b)
     );
 
-    spi_master_bfm bfm(
+    spi_master_bfm #(.HALF_NS(SPI_HALF_NS)) bfm(
         .miso(miso),
         .sck(sck),
         .mosi(mosi),

@@ -1,10 +1,10 @@
 // fpga.c
 // SPI command interface to the FPGA accelerator (docs/interface_spec.md
 // section 7). SPI1 runs as master in mode 0, MSB first, 8-bit frames, at
-// 80 MHz / 16 = 5 MHz, on SCK PA5, MISO PB4 and MOSI PB5, with software
-// chip select on PA11. The FPGA samples CS through a two-flop synchronizer
-// at 48 MHz, so CS is held low 1 us before the first byte and high 1 us
-// after each command.
+// 5 MHz (2.5 MHz for a 24 MHz FPGA clock; see fpga.h), on SCK PA5, MISO
+// PB4 and MOSI PB5, with software chip select on PA11. The FPGA samples CS
+// through a two-flop synchronizer in its core clock, so CS is held low
+// 1 us before the first byte and high 1 us after each command.
 
 #include "fpga.h"
 #include "STM32L432KC.h"
@@ -18,10 +18,6 @@
 #define CMD_READ_SCORES 0x05
 #define CMD_WRITE_CHAR  0x06
 #define CMD_SCROLL      0x07
-
-// SCK = 80 MHz / 2^(FPGA_SPI_BR + 1). spi_slave requires SCK <= fclk / 8:
-// if the FPGA core clock falls back to 24 MHz, use 4 (divider 32, 2.5 MHz).
-#define FPGA_SPI_BR 3
 
 #define N_SCORES       27
 #define CS_SETUP_US    1
