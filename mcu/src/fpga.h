@@ -10,8 +10,10 @@
 // fpga/syn/gpt_top/build.tcl). spi_slave requires SCK <= fclk / 8, so the
 // SPI1 divider is 2^(FPGA_SPI_BR + 1): 16 (5 MHz) at 48 MHz, 32 (2.5 MHz)
 // at 24 MHz, from the 80 MHz core clock.
+// debug branch: 24 MHz by default, to match the debug bitstream
+// (build.tcl); main uses 48.
 #ifndef FPGA_CLK_MHZ
-#define FPGA_CLK_MHZ 48
+#define FPGA_CLK_MHZ 24
 #endif
 
 #if FPGA_CLK_MHZ == 48
