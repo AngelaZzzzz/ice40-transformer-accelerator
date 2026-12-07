@@ -3,7 +3,12 @@
 // and display. MODE selects the SPI, PS/2 or bring-up hardware test, or the
 // application. The application logs the records described in diag.c and,
 // at boot and after every word, reads the FPGA status byte and runs the
-// reference sequence check.
+// reference sequence check, with the results on the screen's status line
+// in place of the title:
+//   <clk>MHz ref <PASS or bad@pos> <failed>/<checks> lock <n> rst <n>
+// where bad@pos is the last check's mismatching score count and first bad
+// position, and lock and rst count the words after which the status byte
+// showed a PLL lock loss or a core reset.
 
 #include <stdio.h>
 
@@ -30,6 +35,7 @@
 
 #define LOAD_RETRY_US   100000
 #define LOAD_TIMEOUT_US 2000000
+#define STATUS_COLS     40
 
 #define TEST_WORDS     256
 #define TEST_BYTES     (8 * TEST_WORDS)
@@ -110,6 +116,12 @@ static void put_letters(const char *letters, int n, int generated) {
     }
 }
 
+static uint32_t ref_checks;
+static uint32_t ref_fails;
+static uint32_t lock_events;
+static uint32_t reset_events;
+static char ref_result[16];
+
 static int load_model(uint32_t *mismatches) {
     uint32_t start = timing_cycles();
     uint32_t attempts = 0;
@@ -128,16 +140,41 @@ static int load_model(uint32_t *mismatches) {
     }
 }
 
-static void run_checks(void) {
-    refcheck_t ref;
+static void show_status(void) {
+    char line[STATUS_COLS + 1];
 
-    diag_status();
-    diag_refcheck(&ref);
+    snprintf(line, sizeof line, "%dMHz ref %s %lu/%lu lock %lu rst %lu",
+             FPGA_CLK_MHZ, ref_result, (unsigned long) ref_fails,
+             (unsigned long) ref_checks, (unsigned long) lock_events,
+             (unsigned long) reset_events);
+    display_status(line);
+}
+
+// Status byte and reference check; the boot read's flags (the power-up
+// reset) are logged but not counted
+static void run_checks(int boot) {
+    refcheck_t ref;
+    uint8_t status = diag_status();
+
+    if (!boot) {
+        lock_events += ((status & FPGA_STATUS_LOCK_LOST) != 0);
+        reset_events += ((status & FPGA_STATUS_RESET) != 0);
+    }
+    ref_checks++;
+    if (diag_refcheck(&ref)) {
+        snprintf(ref_result, sizeof ref_result, "PASS");
+    } else {
+        ref_fails++;
+        snprintf(ref_result, sizeof ref_result, "%lu@%d",
+                 (unsigned long) ref.bad_scores, ref.first_pos);
+    }
+    show_status();
 }
 
 static void app(void) {
     char prefix[GENERATE_MAX_LETTERS + 1];
     char word[GENERATE_MAX_LETTERS + 1];
+    char line[STATUS_COLS + 1];
     uint32_t mismatches;
     int length = 0;
     char key;
@@ -151,9 +188,12 @@ static void app(void) {
     ps2_init();
     display_init();
     if (!loaded) {
+        snprintf(line, sizeof line, "model load FAILED: %lu bytes",
+                 (unsigned long) mismatches);
+        display_status(line);
         return;
     }
-    run_checks();
+    run_checks(1);
     prefix[0] = '\0';
 
     while (1) {
@@ -185,7 +225,7 @@ static void app(void) {
             diag_timing(word_us, length, count);
             length = 0;
             prefix[0] = '\0';
-            run_checks();
+            run_checks(0);
         }
     }
 }

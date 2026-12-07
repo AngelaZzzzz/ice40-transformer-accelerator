@@ -8,9 +8,9 @@
 // and a scroll register that behave as interface spec sections 7 and 8
 // describe (auto-increment cell index, scroll 0 to 14). The screen is
 // rebuilt from them the way text_renderer shows it and compared with the
-// expected layout (interface spec section 9): the title on row 0, the
-// instructions on row 1, and on rows 2 to 14 the last 13 lines of a
-// simple terminal model, each cell's character and color (white or
+// expected layout (interface spec section 9): the title or status line on
+// row 0, the instructions on row 1, and on rows 2 to 14 the last 13 lines
+// of a simple terminal model, each cell's character and color (white or
 // green). The scroll register must stay 0.
 
 #include <stdio.h>
@@ -59,6 +59,7 @@ void fpga_scroll(uint8_t offset) {
 // ---------------------------------------------------------------------------
 
 static const char title[] = "iCE40 Transformer by A. Zheng & Z. Wood";
+static char row0[COLS + 1];
 static const char usage[] = "Type a prefix, Enter=complete, Bksp=edit";
 
 static char line_ch[MAX_LINES][COLS];
@@ -158,7 +159,7 @@ static void check_screen(const char *what) {
         printf("FAILED: %s: scroll %u\n", what, (unsigned) scroll_reg);
     }
     for (int c = 0; c < COLS; c++) {
-        if (!check_cell(what, 0, c, header_char(title, c), 0) ||
+        if (!check_cell(what, 0, c, header_char(row0, c), 0) ||
             !check_cell(what, 1, c, header_char(usage, c), 0)) {
             return;
         }
@@ -191,7 +192,17 @@ int main(void) {
     scroll_reg = 7;
     display_init();
     model_reset();
+    snprintf(row0, sizeof row0, "%s", title);
     check_screen("init");
+
+    // Status line: replaces the title, clipped to 40 columns
+    display_status("48MHz ref PASS 0/1 lock 0 rst 0");
+    snprintf(row0, sizeof row0, "%s", "48MHz ref PASS 0/1 lock 0 rst 0");
+    check_screen("status");
+    display_status("0123456789012345678901234567890123456789overflow");
+    snprintf(row0, sizeof row0, "%s",
+             "0123456789012345678901234567890123456789");
+    check_screen("long status");
 
     // Typing and backspace
     puts_both("emx", 0);

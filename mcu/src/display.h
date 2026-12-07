@@ -5,6 +5,7 @@
 #define DISPLAY_H
 
 void display_init(void);
+void display_status(const char *line);
 void display_putc(char c, int generated);
 void display_backspace(void);
 void display_newline(void);

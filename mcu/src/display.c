@@ -7,7 +7,8 @@
 // typed and generated text. The hardware scroll register stays at 0 so the
 // header never moves: once the cursor is on the last row, a new line
 // shifts an MCU-side copy of the text rows up by one and rewrites them in
-// one WRITE_CHAR command.
+// one WRITE_CHAR command. display_status replaces the title with a status
+// line.
 
 #include "display.h"
 
@@ -63,6 +64,10 @@ void display_init(void) {
     write_text_rows();
     row = 0;
     col = 0;
+}
+
+void display_status(const char *line) {
+    write_header(TITLE_ROW, line);
 }
 
 void display_putc(char c, int generated) {

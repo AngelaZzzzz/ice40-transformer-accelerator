@@ -160,7 +160,13 @@ emBuild -config Debug -property "c_preprocessor_definitions=ARM_MATH_CM4;STM32L4
 
 The `-property` option replaces the project's definitions, so the list repeats them.
 
-The demo application always logs diagnostics to the debug terminal (SEGGER RTT through the J-Link), one record per line with integer fields; the record formats are listed at the top of `mcu/src/diag.c`. At boot it logs the FPGA clock the build expects, the model load and SPRAM verify result and the random source. At boot and after every word it reads the FPGA status byte (PLL lock lost, core reset) and runs BOS + "alexandria" through the FPGA, comparing the 27 scores at every position with `mcu/src/refcheck_data.h`. Each sample step logs the prefix, position, raw 24-bit random value, picked token and all 27 scores, and each word logs its FPGA compute times. Nothing diagnostic appears on the VGA screen; without a debugger attached the log output is discarded and never stalls the program.
+The demo application always logs diagnostics to the debug terminal (SEGGER RTT through the J-Link), one record per line with integer fields; the record formats are listed at the top of `mcu/src/diag.c`. At boot it logs the FPGA clock the build expects, the model load and SPRAM verify result and the random source. At boot and after every word it reads the FPGA status byte (PLL lock lost, core reset) and runs BOS + "alexandria" through the FPGA, comparing the 27 scores at every position with `mcu/src/refcheck_data.h`. Each sample step logs the prefix, position, raw 24-bit random value, picked token and all 27 scores, and each word logs its FPGA compute times. Without a debugger attached the log output is discarded and never stalls the program. The screen's first row shows the results in place of the title:
+
+```
+48MHz ref PASS 0/5 lock 0 rst 0
+```
+
+`ref` is `PASS` or `<bad scores>@<first bad position>` for the last check, followed by failed/total checks; `lock` and `rst` count the words after which the status byte showed a PLL lock loss or a core reset.
 
 Host-side MCU tests build with any C99 compiler, for example:
 
@@ -171,7 +177,7 @@ gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/display_test.c     mcu/src/displa
 ### 5. Power-up order
 
 1. Power the UPduino and let it configure from flash.
-2. Start the MCU (power, or press its reset button). It loads the weights and program over SPI and reads the weights back, retrying every 100 ms for about 2 s. If they never match, it logs the failure and stops; press the MCU reset once the FPGA is configured.
+2. Start the MCU (power, or press its reset button). It loads the weights and program over SPI and reads the weights back, retrying every 100 ms for about 2 s. If they never match, it shows "model load FAILED" on the first row, logs it, and stops; press the MCU reset once the FPGA is configured.
 3. Type a prefix on the PS/2 keyboard and press Enter.
 
 The FPGA reset button does not clear the weights or the program, but
