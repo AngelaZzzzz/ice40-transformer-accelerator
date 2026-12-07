@@ -250,5 +250,3 @@ module rmsnorm_unit
         else     done <= wv && wlast;
 
 endmodule
-
-

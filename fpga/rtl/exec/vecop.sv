@@ -335,5 +335,3 @@ module vecop
     assign w_data = wv ? wd : '0;
 
 endmodule
-
-

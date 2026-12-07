@@ -239,5 +239,3 @@ module matvec_engine
         else     done <= y_valid && (wb_row == {instr.rows_m1, 3'b111});
 
 endmodule
-
-
