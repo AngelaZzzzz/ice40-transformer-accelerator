@@ -2,12 +2,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 // gpt_top_tb
-//   Default (demo build, no preloads): loads spram.mem and prog.mem by back
-//   door and, for every prefix in sim/vectors, runs BOS and each letter
-//   over SPI from a zeroed KV region, comparing the 27 scores and the KV
-//   region with the Python integer model after each position; then repeats
-//   one prefix without zeroing. On a mismatch it reports the first
-//   instruction whose vector registers differ from pos<p>_vreg.mem.
+//   Default (demo build, power-up screen preloaded): loads spram.mem and
+//   prog.mem by back door and, for every prefix in sim/vectors, runs BOS
+//   and each letter over SPI from a zeroed KV region, comparing the 27
+//   scores and the KV region with the Python integer model after each
+//   position; then repeats one prefix without zeroing. On a mismatch it
+//   reports the first instruction whose vector registers differ from
+//   pos<p>_vreg.mem.
 //   With +define+BRINGUP (bring-up build, VREG_INIT and TEXT_INIT set):
 //   PLL lock, output-layer weights written and read back over SPI, the
 //   two-instruction program run twice with DONE timing, scores against
@@ -66,7 +67,7 @@ module gpt_top_tb();
     localparam TEXT_INIT = "bringup_text.mem";
 `else
     localparam VREG_INIT = "";
-    localparam TEXT_INIT = "";
+    localparam TEXT_INIT = "bringup_text.mem";
 `endif
 
     gpt_top #(

@@ -37,9 +37,6 @@ SCREEN: list[str] = [
     "  E155 Final Project",
     "",
     "  FPGA configured, waiting for MCU",
-    "",
-    "  pixel clock: 12 MHz oscillator,",
-    "  PLL 25.125 MHz",
 ]
 
 # ------------------------------------------------------------------------------

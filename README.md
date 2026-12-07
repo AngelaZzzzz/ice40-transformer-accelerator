@@ -134,9 +134,7 @@ View > TCL Console, and run `source <repo>/fpga/syn/gpt_top/build.tcl`
 (for the bring-up build, first `set ::env(GPT_BUILD) bringup`; before the
 next demo build, `unset ::env(GPT_BUILD)`).
 
-The demo build has no preloads: the MCU writes the weights and program over
-SPI at power-up. The bring-up build preloads the vector registers and the
-power-up screen for the MCU bring-up test.
+Both builds preload the power-up screen ("waiting for MCU"). The demo build has no other preloads: the MCU writes the weights and program over SPI at power-up. The bring-up build also preloads the vector registers for the MCU bring-up test.
 
 | Build | Bitstream |
 |---|---|

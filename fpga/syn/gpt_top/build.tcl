@@ -2,10 +2,11 @@
 #   gpt_top build: synthesis, map, place-and-route and bitstream for the
 #   iCE40UP5K at a 48 MHz core clock, with fpga/constraints/gpt_top.pdc.
 #   The environment variable GPT_BUILD selects the variant:
-#     demo     (default) no preloads; the MCU loads the model at power-up
-#     bringup  vector registers and text buffer preloaded from
-#              bringup_vreg.mem and bringup_text.mem
-#              (python tools/make_bringup.py) for the MCU bring-up test
+#     demo     (default) the text buffer shows the power-up screen from
+#              bringup_text.mem; the MCU loads the model at power-up
+#     bringup  the vector registers are also preloaded from
+#              bringup_vreg.mem for the MCU bring-up test
+#              (both files from python tools/make_bringup.py)
 #   Run from any directory with
 #     radiantc fpga/syn/gpt_top/build.tcl
 #   or, for the bring-up variant (bash; in PowerShell set $env:GPT_BUILD)
@@ -35,24 +36,23 @@ set out  [file join $here build $variant]
 file delete -force $out
 file mkdir [file join $out impl_1]
 
-set images {font.mem exp_lut.mem recip_lut.mem rsqrt_lut.mem}
+# Copy of the top with this variant's preloads as parameter defaults
+set f [open [file join $rtl gpt_top.sv] r]
+set src [read $f]
+close $f
+regsub {parameter TEXT_INIT = ""} $src \
+    {parameter TEXT_INIT = "bringup_text.mem"} src
+set images {font.mem exp_lut.mem recip_lut.mem rsqrt_lut.mem
+            bringup_text.mem}
 if {$variant eq "bringup"} {
-    # Copy of the top with the bring-up preloads as parameter defaults
-    set f [open [file join $rtl gpt_top.sv] r]
-    set src [read $f]
-    close $f
     regsub {parameter VREG_INIT = ""} $src \
         {parameter VREG_INIT = "bringup_vreg.mem"} src
-    regsub {parameter TEXT_INIT = ""} $src \
-        {parameter TEXT_INIT = "bringup_text.mem"} src
-    set top [file join $out gpt_top.sv]
-    set f [open $top w]
-    puts -nonewline $f $src
-    close $f
-    lappend images bringup_vreg.mem bringup_text.mem
-} else {
-    set top [file join $rtl gpt_top.sv]
+    lappend images bringup_vreg.mem
 }
+set top [file join $out gpt_top.sv]
+set f [open $top w]
+puts -nonewline $f $src
+close $f
 
 # Memory images where synthesis looks for them
 foreach m $images {
