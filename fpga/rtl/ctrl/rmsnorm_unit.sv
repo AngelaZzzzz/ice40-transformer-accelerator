@@ -25,13 +25,17 @@
 //   5  l0_acc valid; SUM: capture the sum after the last term;
 //      OUT: arithmetic shift right by the multiple of 8 in sh - 1
 //   6  arithmetic shift right by the rest of sh - 1 (0 to 7)
-//   7  add 1, arithmetic shift right by 1
+//   7  round: (s6 >>> 1) + s6[0]
 //   8  saturate into the write register; the write happens in stage 9
 // About 2C + 16 cycles (144 for C = 64).
 //
 // Rounding: since sh >= 3, (y + 2^(sh-1)) >>> sh equals
 // ((y >>> (sh-1)) + 1) >>> 1 for every integer y, which needs no
-// rounding constant and keeps the datapath at 33 bits.
+// rounding constant and keeps the datapath at 33 bits. Stage 7 computes
+// (z + 1) >>> 1 as (z >>> 1) + z[0], the same value for every integer
+// z, as one add of two bit vectors: Radiant's LSE synthesized the
+// literal ($signed({z[31], z}) + 1) >>> 1 as z + (z >>> 1), three
+// times the result (seen on silicon and in LSE's netlist).
 //
 // The 32-bit lane-0 sum cannot overflow for the program's a = 3:
 // (2^15 >> 3)^2 x 64 = 2^30. Every shared output (ra_addr, w_*, l0_*)
@@ -201,7 +205,7 @@ module rmsnorm_unit
         if (sv[5] && sl[5]) sum_q <= l0_acc;
         s5 <= $signed(l0_acc) >>> {shm1[5:3], 3'b000};
         s6 <= s5 >>> shm1[2:0];
-        t6 <= ($signed({s6[31], s6}) + 33'sd1) >>> 1;
+        t6 <= {s6[31], s6[31], s6[31:1]} + {32'd0, s6[0]};
     end
 
     // ---------------------------------------------------------------------
