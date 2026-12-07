@@ -22,6 +22,9 @@
 #error "FPGA_CLK_MHZ must be 48 or 24"
 #endif
 
+#define FPGA_STATUS_LOCK_LOST 0x01
+#define FPGA_STATUS_RESET     0x02
+
 void fpga_init(void);
 void fpga_write_spram(uint16_t addr, const uint8_t *bytes, uint32_t nwords);
 void fpga_read_spram(uint16_t addr, uint8_t *bytes, uint32_t nwords);
@@ -32,5 +35,6 @@ int fpga_wait_done(uint32_t timeout_us);
 void fpga_read_scores(int16_t scores[27]);
 void fpga_write_chars(uint16_t cell, const uint8_t *bytes, int n);
 void fpga_scroll(uint8_t offset);
+uint8_t fpga_read_status(void);
 
 #endif // FPGA_H

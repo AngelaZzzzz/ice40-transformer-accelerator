@@ -18,6 +18,7 @@
 #define CMD_READ_SCORES 0x05
 #define CMD_WRITE_CHAR  0x06
 #define CMD_SCROLL      0x07
+#define CMD_READ_STATUS 0x08
 
 #define N_SCORES       27
 #define CS_SETUP_US    1
@@ -153,4 +154,15 @@ void fpga_scroll(uint8_t offset) {
     xfer(CMD_SCROLL);
     xfer(offset);
     cs_high();
+}
+
+uint8_t fpga_read_status(void) {
+    uint8_t status;
+
+    cs_low();
+    xfer(CMD_READ_STATUS);
+    xfer(0);
+    status = xfer(0);
+    cs_high();
+    return status;
 }

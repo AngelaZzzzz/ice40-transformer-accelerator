@@ -79,6 +79,7 @@ module cmd_decoder_tb();
         .busy(busy),
         .spi_rdata(spi_rdata),
         .sb_rdata(sb_rdata),
+        .status(8'h00),
         .tx_byte(tx_byte),
         .spi_we(spi_we),
         .spi_re(spi_re),
@@ -95,7 +96,8 @@ module cmd_decoder_tb();
         .tb_addr(tb_addr),
         .tb_data(tb_data),
         .scroll_we(scroll_we),
-        .scroll_data(scroll_data)
+        .scroll_data(scroll_data),
+        .status_rd()
     );
 
     spi_master_bfm bfm(

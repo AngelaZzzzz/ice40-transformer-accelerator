@@ -13,9 +13,10 @@
 //   PLL lock, output-layer weights written and read back over SPI, the
 //   two-instruction program run twice with DONE timing, scores against
 //   prefix_empty/pos0_scores.mem.
-//   Both: WRITE_CHAR into the text buffer and the hsync period.
-//   +define+CLK_24MHZ selects the 24 MHz core clock and 2.5 MHz SCK.
-//   Run vvp from fpga/mem.
+//   Both: READ_STATUS flags after power-up, a forced PLL lock dip and a
+//   reset-button press, WRITE_CHAR into the text buffer and the hsync
+//   period. +define+CLK_24MHZ selects the 24 MHz core clock and 2.5 MHz
+//   SCK. Run vvp from fpga/mem.
 ////////////////////////////////////////////////////////////////////////////////
 
 module gpt_top_tb();
@@ -443,6 +444,38 @@ module gpt_top_tb();
         if (mismatches > 0) find_divergence(prefix, pos);
     endtask
 
+    task automatic check_status_read(input logic [7:0] expected,
+                                     input string when);
+        bfm.tx_buf[0] = 8'h08;
+        bfm.tx_buf[1] = 8'h00;
+        bfm.tx_buf[2] = 8'h00;
+        bfm.transfer(3);
+        assert (bfm.rx_buf[2] === expected) else begin
+            errors++;
+            $error("status %s: expected %h, got %h", when, expected,
+                   bfm.rx_buf[2]);
+        end
+    endtask
+
+    task automatic check_status;
+        check_status_read(8'h02, "after power-up");
+        check_status_read(8'h00, "after a read");
+
+        force dut.pll.pll.LOCK = 1'b0;
+        #1000;
+        release dut.pll.pll.LOCK;
+        #1000;
+        check_status_read(8'h01, "after a lock dip");
+        check_status_read(8'h00, "after a read");
+
+        rst_n = 1'b0;
+        #2000;
+        rst_n = 1'b1;
+        check_lock();
+        check_status_read(8'h02, "after a reset");
+        check_status_read(8'h00, "after a read");
+    endtask
+
     task automatic check_prefix(input string prefix, input bit fresh);
         if (fresh) clear_state();
         check_position(prefix, 0, BOS, fresh);
@@ -460,8 +493,12 @@ module gpt_top_tb();
         $readmemh("../sim/vectors/prefix_empty/pos0_scores.mem", exp_scores);
 `endif
 
-        // Verify reset release and PLL lock on the LED
+        // Verify reset release and PLL lock
         check_lock();
+
+        // Verify the status flags: reset at power-up, a lock dip without
+        // reset, a reset without a lock-lost flag, each cleared by a read
+        check_status();
 
 `ifdef BRINGUP
         // Verify output-layer weights write and read back

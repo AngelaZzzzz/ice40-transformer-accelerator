@@ -186,8 +186,11 @@ Pins (FPGA - MCU): SCK P26 - PA5, MOSI P10 - PB5, MISO P12 - PB4, CS_N P13 - PA1
 | READ_SCORES | 0x05 | 1 dummy byte, then 27 x 2 bytes (int16, score 0 first) |
 | WRITE_CHAR | 0x06 | 2-byte cell index, then 1 byte per cell, auto-increment |
 | SCROLL | 0x07 | 1 byte, row offset 0 to 14 |
+| READ_STATUS | 0x08 | 1 dummy byte, then the status byte |
 
 DONE (P27 to PA6) is cleared by the `run` pulse at the end of RUN (while CS is still low) and set by HALT.
+
+Status byte: bit 0 (lock lost) is set when the pixel-clock PLL's lock, synchronized into the core clock, falls while the core is not in reset; bit 1 (reset) is set while the core reset is asserted, including at configuration and by the reset button; bits 7:2 are 0. Both flags are sticky and are cleared by the READ_STATUS that returns them (a flag set in the same cycle stays set for the next read). The core reset also resets the PLL, so a reset alone does not set the lock-lost flag, but the PLL relocks afterwards.
 
 ## 8. VGA
 

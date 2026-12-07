@@ -7,6 +7,11 @@
 // VREG_INIT and TEXT_INIT, when set, preload the vector registers and the
 // text buffer at configuration (the bring-up build). CLKHF_DIV sets the
 // core clock: "0b00" = 48 MHz, "0b01" = 24 MHz.
+//
+// Status byte (READ_STATUS): bit 0 is set when PLL lock falls outside a
+// core reset, bit 1 by a core reset (including configuration); a read
+// clears both. A core reset also resets the PLL, so it is not counted as
+// lock lost.
 
 module gpt_top
     import gpt_pkg::*;
@@ -30,6 +35,12 @@ module gpt_top
 
     logic        clk, rst;
     logic        pix_clk, pix_rst, pll_lock, pix_run;
+    logic        lock_core;
+    logic        lock_q = 1'b0;
+    logic        lock_lost = 1'b0;
+    logic        rst_seen = 1'b0;
+    logic        status_rd;
+    logic [7:0]  status;
 
     logic        cs_active, cs_start, rx_valid;
     logic [7:0]  rx_byte, tx_byte;
@@ -136,6 +147,24 @@ module gpt_top
 
     assign pix_rst = ~pix_run;
 
+    // Status flags
+    synchronizer #(.WIDTH(1)) lock_sync(
+        .clk(clk),
+        .rst(1'b0),
+        .d(pll_lock),
+        .q(lock_core)
+    );
+
+    always_ff @(posedge clk) begin
+        lock_q <= lock_core;
+        if (lock_q && !lock_core && !rst) lock_lost <= 1'b1;
+        else if (status_rd)                lock_lost <= 1'b0;
+        if (rst)            rst_seen <= 1'b1;
+        else if (status_rd) rst_seen <= 1'b0;
+    end
+
+    assign status = {6'b0, rst_seen, lock_lost};
+
     // SPI slave and command decoder
     spi_slave spi(
         .clk(clk),
@@ -161,6 +190,7 @@ module gpt_top
         .busy(busy),
         .spi_rdata(sp_rdata),
         .sb_rdata(sb_rdata),
+        .status(status),
         .tx_byte(tx_byte),
         .spi_we(spi_we),
         .spi_re(spi_re),
@@ -177,7 +207,8 @@ module gpt_top
         .tb_addr(tb_addr),
         .tb_data(tb_data),
         .scroll_we(scroll_we),
-        .scroll_data(scroll_data)
+        .scroll_data(scroll_data),
+        .status_rd(status_rd)
     );
 
     // Sequencer and program memory

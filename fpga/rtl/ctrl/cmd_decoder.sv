@@ -7,6 +7,8 @@
 //   sb_raddr is cleared between commands and advanced one cycle after the
 //   byte that requests the next score, so the score buffer read address
 //   does not depend on rx_byte.
+//   READ_STATUS captures status into tx_byte on the opcode byte and pulses
+//   status_rd in the same cycle, so the source can clear what was read.
 ////////////////////////////////////////////////////////////////////////////////
 
 module cmd_decoder(input  logic        clk,
@@ -18,6 +20,7 @@ module cmd_decoder(input  logic        clk,
                    input  logic        busy,
                    input  logic [63:0] spi_rdata,
                    input  logic [15:0] sb_rdata,
+                   input  logic [7:0]  status,
                    output logic [7:0]  tx_byte,
                    output logic        spi_we,
                    output logic        spi_re,
@@ -34,7 +37,8 @@ module cmd_decoder(input  logic        clk,
                    output logic [9:0]  tb_addr,
                    output logic [7:0]  tb_data,
                    output logic        scroll_we,
-                   output logic [3:0]  scroll_data);
+                   output logic [3:0]  scroll_data,
+                   output logic        status_rd);
 
     localparam logic [7:0] WRITE_SPRAM = 8'h01;
     localparam logic [7:0] READ_SPRAM = 8'h02;
@@ -43,6 +47,7 @@ module cmd_decoder(input  logic        clk,
     localparam logic [7:0] READ_SCORES = 8'h05;
     localparam logic [7:0] WRITE_CHAR = 8'h06;
     localparam logic [7:0] SCROLL = 8'h07;
+    localparam logic [7:0] READ_STATUS = 8'h08;
 
     typedef enum logic [2:0] {OPCODE, ADDR_HI, ADDR_LO, ARG, DATA,
                               IGNORE} statetype;
@@ -71,6 +76,9 @@ module cmd_decoder(input  logic        clk,
     assign pm_wdata  = prog_word;
 
     assign next_lane = byte_count + 3'd1;
+
+    assign status_rd = rx_valid && !clear_q && state == OPCODE &&
+                       rx_byte == READ_STATUS;
 
     always_ff @(posedge clk) begin
         spi_we <= 1'b0;
@@ -134,6 +142,10 @@ module cmd_decoder(input  logic        clk,
                                 score_req <= 1'b1;
                                 first_read <= 1'b1;
                                 state <= DATA;
+                            end
+                            READ_STATUS: begin
+                                tx_byte <= status;
+                                state <= IGNORE;
                             end
                             default: state <= IGNORE;
                         endcase
