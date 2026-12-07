@@ -15,7 +15,7 @@
 //   2. arithmetic shift right by s
 //   3. saturate to 16 or 8 bits
 // Stage 0 keeps the shift decode out of the 33-bit carry chain; in the
-// feasibility build, decode plus add was the slowest path (44.5 MHz).
+// early synthesis run, decode plus add was the slowest path (44.5 MHz).
 // Only the valid bits are reset; the data path needs no reset.
 
 module requant(input  logic               clk,

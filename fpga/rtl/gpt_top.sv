@@ -4,9 +4,9 @@
 //   units with OR-bus shared ports, memories and VGA text output
 ////////////////////////////////////////////////////////////////////////////////
 
-// VREG_INIT and TEXT_INIT, when set, preload the vector registers and the
-// text buffer at configuration (the bring-up build). CLKHF_DIV sets the
-// core clock: "0b00" = 48 MHz, "0b01" = 24 MHz.
+// TEXT_INIT, when set, preloads the text buffer with the power-up screen
+// (both builds); VREG_INIT preloads the vector registers (the bring-up
+// build). CLKHF_DIV sets the core clock: "0b00" = 48 MHz, "0b01" = 24 MHz.
 
 module gpt_top
     import gpt_pkg::*;
@@ -463,4 +463,3 @@ module gpt_top
     );
 
 endmodule
-
