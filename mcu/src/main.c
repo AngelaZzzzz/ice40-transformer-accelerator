@@ -19,12 +19,14 @@
 #include "fpga.h"
 #include "generate.h"
 #include "model_load.h"
+#include "probe.h"
 #include "ps2.h"
 #include "sample.h"
 #include "timing.h"
 
 #define MODE_APP     0
 #define MODE_BRINGUP 3
+#define MODE_PROBE   4
 
 #ifndef MODE
 #define MODE MODE_APP
@@ -163,6 +165,12 @@ int main(void) {
         case MODE_BRINGUP:
             fpga_init();
             bringup_run();
+            break;
+        case MODE_PROBE:
+            diag_init();
+            fpga_init();
+            model_load();
+            probe_run();
             break;
         default:
             app();

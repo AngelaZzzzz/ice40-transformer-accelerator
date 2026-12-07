@@ -13,5 +13,7 @@ uint32_t model_verify_weights(void);
 const uint8_t *model_word(uint16_t addr);
 uint32_t model_nwords(void);
 int model_logit_frac(void);
+const uint8_t *model_instr(int k);
+int model_ninstr(void);
 
 #endif // MODEL_LOAD_H

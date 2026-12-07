@@ -50,3 +50,11 @@ uint32_t model_nwords(void) {
 int model_logit_frac(void) {
     return MODEL_LOGIT_FRAC;
 }
+
+const uint8_t *model_instr(int k) {
+    return &model_prog[6 * k];
+}
+
+int model_ninstr(void) {
+    return MODEL_NINSTR;
+}
