@@ -15,7 +15,8 @@
 // total >= E[0] = 32767 (the maximum has d = 0), so 14 <= b <= 18.
 //
 // Phases, each reading the scores once (no score storage):
-//   MAX   running maximum of the valid scores
+//   MAX   running maximum of the valid scores, one read every other
+//         cycle (see stages 2 and 3)
 //   EXP   table lookups, summed into total
 //   RCP   b, then the reciprocal address and rounding constant (4 cycles)
 //   OUT   table lookups again, e * r on lane 0 (borrowed through l0_*),
@@ -23,8 +24,9 @@
 // Element pipeline, stage n = n cycles after the read address:
 //   1   ra_data valid; MAX: s_q <= s; EXP and OUT: d_q <= (m + rk) - s,
 //       rk = 2^(k-1) or 0, with m + rk kept in mrk beside m
-//   2   MAX: compare s_q with m; EXP and OUT: exp_addr <= clip(idx)
-//   3   table read
+//   2   MAX: compare s_q with m into upd; EXP and OUT:
+//       exp_addr <= clip(idx)
+//   3   MAX: if upd, m and mrk take the score; EXP and OUT: table read
 //   4   exp_data valid; EXP: add to total; OUT: e_q <= e or 0
 //   5   OUT: drive lane 0 with e_q and r
 //   8   l0_acc valid; shift right by b - 1
@@ -38,7 +40,13 @@
 // total <= 16 x 32767 < 2^19.
 //
 // Reads in OUT run ahead of the in-place writes, so every score is read
-// before it is overwritten. About 3C + 20 cycles (68 for C = 16).
+// before it is overwritten. About 4C + 20 cycles (84 for C = 16).
+//
+// MAX issues a read only when ph = 0, every other cycle, so the compare
+// (stage 2) and the update of m (stage 3) each get a full cycle: the
+// next score reaches its compare in the cycle after m is updated. In one
+// cycle, the 17-bit compare plus the enable of all 34 m_n and mrk
+// flip-flops missed 48 MHz by 2.9 ns.
 // Every shared output (ra_addr, w_*, l0_*) is 0 while unused (OR-bus,
 // spec section 1); done pulses one cycle after the last write.
 
@@ -70,7 +78,7 @@ module softmax_unit
     typedef enum logic [2:0] {
         S_IDLE,
         S_MAX,      // issue reads for the maximum
-        S_MAXW,     // one cycle for the last maximum update (stage 2)
+        S_MAXW,     // two cycles for the last maximum update (stage 3)
         S_EXP,      // issue reads for the sum of exponentials
         S_EXPW,     // wait for the last term of the sum
         S_RCP,      // scalar steps, counted by n
@@ -83,6 +91,7 @@ module softmax_unit
     logic [7:0]  i, last_i;
     logic [1:0]  n;
     logic        issue;
+    logic        ph;          // MAX: read when 0, every other cycle
 
     // Element pipeline per stage: element index at stage 1; valid
     // (j <= pos), last and pass bits
@@ -97,6 +106,8 @@ module softmax_unit
 
     logic signed [15:0] m_n;      // ~m, the bitwise complement of the maximum
     logic        take_first, take_cand;
+    logic        upd;         // stage 3: the score is the new maximum
+    logic signed [15:0] s_q2; // the score, at stage 3
     logic signed [17:0] mrk;      // m + rk
     logic signed [16:0] s_plus_mn;
     logic signed [17:0] d_q;      // d + rk
@@ -120,7 +131,8 @@ module softmax_unit
 
     assign go     = start && is_sm;
     assign last_i = {instr.cols_m1, 3'b111};
-    assign issue  = (state == S_MAX || state == S_EXP || state == S_OUT);
+    assign issue  = (state == S_MAX && !ph) || state == S_EXP ||
+                    state == S_OUT;
 
     function automatic logic [4:0] flog2(input logic [19:0] v);
         logic [4:0] r;
@@ -159,15 +171,16 @@ module softmax_unit
                         i     <= '0;
                         state <= S_MAX;
                     end
-                S_MAX: begin
-                    i <= i + 8'd1;
-                    if (i == last_i) begin
-                        i     <= '0;
-                        state <= S_MAXW;
+                S_MAX:
+                    if (!ph) begin
+                        i <= i + 8'd1;
+                        if (i == last_i) begin
+                            i     <= '0;
+                            state <= S_MAXW;
+                        end
                     end
-                end
                 S_MAXW:
-                    state <= S_EXP;
+                    if (!ph) state <= S_EXP;
                 S_EXP: begin
                     i <= i + 8'd1;
                     if (i == last_i) state <= S_EXPW;
@@ -196,7 +209,7 @@ module softmax_unit
     // ra_ptr = 8 dst + i whenever issue = 1: it reloads wherever i is
     // cleared and counts with i while reads issue.
     always_ff @(posedge clk)
-        if (go || (state == S_MAX && i == last_i)
+        if (go || (state == S_MAX && !ph && i == last_i)
                || (state == S_RCP && n == 2'd3))
             ra_ptr <= {instr.dst, 3'b000};
         else if (issue)
@@ -216,12 +229,18 @@ module softmax_unit
             vl  <= '0;
             lst <= '0;
         end else begin
-            mv  <= {mv[9:1],  state == S_MAX};
+            mv  <= {mv[9:1],  state == S_MAX && !ph};
             ev  <= {ev[9:1],  state == S_EXP};
             ov  <= {ov[9:1],  state == S_OUT};
             vl  <= {vl[9:1],  issue && i <= 8'(pos)};
             lst <= {lst[9:1], issue && i == last_i};
         end
+
+    // ph toggles every cycle from 0 in the first MAX cycle; MAX issues
+    // when it is 0, and S_MAXW lasts until it is 0 again (2 cycles).
+    always_ff @(posedge clk)
+        if (go) ph <= 1'b0;
+        else    ph <= ~ph;
 
     always_ff @(posedge clk) begin
         j1  <= i;
@@ -241,10 +260,12 @@ module softmax_unit
         rnd_k <= (instr.shift == 4'd0) ? 15'd0
                                        : 15'd1 << (instr.shift - 4'd1);
 
-    // Maximum in stage 2, from the registered score s_q, so the compare
-    // and the shared enable of m_n and mrk start at flip-flops instead of
-    // the vector-register read. S_MAXW gives the last update one cycle
-    // before the first EXP element reads mrk in its stage 1.
+    // Compare in stage 2, from the registered score s_q; update in stage 3
+    // from the registered result upd, so the shared enable of m_n and mrk
+    // starts at one flip-flop. Scores arrive every other cycle, so each
+    // compare sees the update of the score before it. S_MAXW holds the
+    // first EXP read until the cycle after the last update, when the
+    // first EXP element reads mrk in its stage 1.
     // The maximum is held complemented, m_n = ~m = -m - 1, so the compare
     // is a plain add on the carry chain with no inverting LUTs ahead of it:
     // s + m_n = s - m - 1, which lies in [-65536, 65534] and fits 17 bits,
@@ -258,10 +279,15 @@ module softmax_unit
 
     assign s_plus_mn = {s_q[15], s_q} + {m_n[15], m_n};
 
+    always_ff @(posedge clk) begin
+        upd  <= take_first || (take_cand && !s_plus_mn[16]);
+        s_q2 <= s_q;
+    end
+
     always_ff @(posedge clk)
-        if (take_first || (take_cand && !s_plus_mn[16])) begin
-            m_n <= ~s_q;
-            mrk <= 18'(s_q) + $signed({3'b000, rnd_k});
+        if (upd) begin
+            m_n <= ~s_q2;
+            mrk <= 18'(s_q2) + $signed({3'b000, rnd_k});
         end
 
     // Stage 1: d = (m + rk) - s
