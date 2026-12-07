@@ -7,13 +7,14 @@
 #                  bringup: the vector registers are also preloaded from
 #                  bringup_vreg.mem, for the MCU bring-up test
 #                  (both files from python tools/make_bringup.py)
-#     GPT_CLK_MHZ  48 (default) or 24: core clock, from the HSOSC divider
+#     GPT_CLK_MHZ  24 (default on the debug branch) or 48: core clock,
+#                  from the HSOSC divider
 #                  (CLKHF_DIV) with the matching clk period constraint;
 #                  the MCU must be built with the same FPGA_CLK_MHZ
 #   Run from any directory with
 #     radiantc fpga/syn/gpt_top/build.tcl
 #   or, for example (bash; in PowerShell set $env:GPT_CLK_MHZ)
-#     GPT_CLK_MHZ=24 radiantc fpga/syn/gpt_top/build.tcl
+#     GPT_CLK_MHZ=48 radiantc fpga/syn/gpt_top/build.tcl
 #   Results (not committed) are in build/<variant>_<mhz>mhz/impl_1/:
 #     gpt_top_impl_1.bin  bitstream to program
 #     gpt_top_impl_1.mrp  resource usage (8 DSP, 4 SPRAM expected)
@@ -36,7 +37,9 @@ proc set_default {src_name pattern replacement} {
 }
 
 set variant [env_or GPT_BUILD demo]
-set mhz     [env_or GPT_CLK_MHZ 48]
+# debug branch: 24 MHz by default. The design is about 96% full and its
+# extra status logic fails timing at 48 MHz; main builds at 48.
+set mhz     [env_or GPT_CLK_MHZ 24]
 if {$variant ni {demo bringup}} {
     error "GPT_BUILD must be demo or bringup, got '$variant'"
 }
@@ -95,7 +98,7 @@ foreach m $images {
 prj_create -name gpt_top -dir $out -impl impl_1 \
     -dev iCE40UP5K-SG48I -performance "High-Performance_1.2V" \
     -synthesis "lse"
-prj_set_strategy_value -strategy Strategy1 par_place_iterator=3
+prj_set_strategy_value -strategy Strategy1 par_place_iterator=15
 prj_set_strategy_value -strategy Strategy1 partrce_endpoint_number=100
 
 prj_add_source [file join $rtl gpt_pkg.sv]
