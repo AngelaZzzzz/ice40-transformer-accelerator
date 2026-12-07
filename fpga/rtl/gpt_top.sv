@@ -138,22 +138,26 @@ module gpt_top
         .lock(pll_lock)
     );
 
-    synchronizer #(.WIDTH(1)) pix_rst_sync(
-        .clk(pix_clk),
-        .rst(1'b0),
-        .d(pll_lock & ~rst),
-        .q(pix_run)
-    );
-
-    assign pix_rst = ~pix_run;
-
-    // Status flags
+    // The PLL's LOCK output may drive only one logic cell (iCE40UP
+    // placement rule), so its single load is the first flop of lock_sync;
+    // the pixel-clock reset and the status flags both use lock_core.
     synchronizer #(.WIDTH(1)) lock_sync(
         .clk(clk),
         .rst(1'b0),
         .d(pll_lock),
         .q(lock_core)
     );
+
+    synchronizer #(.WIDTH(1)) pix_rst_sync(
+        .clk(pix_clk),
+        .rst(1'b0),
+        .d(lock_core & ~rst),
+        .q(pix_run)
+    );
+
+    assign pix_rst = ~pix_run;
+
+    // Status flags
 
     always_ff @(posedge clk) begin
         lock_q <= lock_core;
