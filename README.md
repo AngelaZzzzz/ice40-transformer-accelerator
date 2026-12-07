@@ -65,7 +65,7 @@ which is authoritative.
 | [`model/`](model) | Training (`train.py`), float model (`model.py`), bit-exact integer model (`ref_int.py`), quantization, lookup tables, assembler and instruction-set simulator, `export.py` for every generated file | Zach |
 | [`model/tests/`](model/tests) | pytest tests of the models, tables and instruction set | Zach |
 | [`model/out/`](model/out) | Trained float weights and the program listing | |
-| [`tools/`](tools) | Scripts that write the font ROM, the VGA demo screen and the bring-up data | both |
+| [`tools/`](tools) | Scripts that write the font ROM, the VGA demo screen, the bring-up data and the reference-check data | both |
 | [`website/`](website) | Project report website (Quarto, published to GitHub Pages) | both |
 
 Generated files (test vectors, `fpga/mem/spram.mem`, `fpga/mem/prog.mem`,
@@ -103,9 +103,7 @@ pytest tests         # optional
 `mcu/src/model_weights.h` is committed, so the firmware builds without
 Python unless the model is retrained. `export.py` is needed for simulation
 (`fpga/mem/spram.mem`, `fpga/mem/prog.mem` and `fpga/sim/vectors/` are
-gitignored). After a retrain, the bring-up build also needs
-`python tools/make_bringup.py` (from the repository root); its outputs are
-committed.
+gitignored). After a retrain, also run `python tools/make_bringup.py` (power-up screen and bring-up images) and `python tools/make_refcheck.py` (`mcu/src/refcheck_data.h`, the expected scores of the firmware's reference check) from the repository root; their outputs are committed. `make_refcheck.py` stops if `mcu/src/model_weights.h` does not match the model, so run it after `export.py`.
 
 ### 2. Simulation (Icarus Verilog)
 
@@ -153,24 +151,16 @@ to the Nucleo. `MODE` in `mcu/src/main.c` selects the program:
 | `MODE_PS2_TEST` (2) | Prints decoded keys to the debug terminal |
 | `MODE_BRINGUP` (3) | Hardware bring-up: loads and verifies the weights, runs the output layer on the FPGA and compares the scores with the Python model (needs the bring-up bitstream) |
 
-The FPGA core clock the firmware expects is `FPGA_CLK_MHZ` in `mcu/src/fpga.h` (48 by default; 24 selects SPI divider 32, 2.5 MHz SCK). For a 24 MHz bitstream, add `FPGA_CLK_MHZ=24` to the project's Preprocessor Definitions option (Code, Preprocessor) in the configuration being built.
-
-For per-word timing over the debug console, add `TIMING_REPORT` to the
-project's Preprocessor Definitions option (Code, Preprocessor) in the
-configuration being built. After each word the firmware then prints the
-FPGA compute time per letter (min, mean and max, from the end of the RUN
-command to DONE), the time from Enter to the finished name in the text
-buffer, and the word length. Nothing extra appears on the VGA screen. From
-the command line (from `mcu/segger_project/`; `emBuild.exe` is in the `bin`
-folder of the SEGGER Embedded Studio installation):
+The FPGA core clock the firmware expects is `FPGA_CLK_MHZ` in `mcu/src/fpga.h` (48 by default; 24 selects SPI divider 32, 2.5 MHz SCK). For a 24 MHz bitstream, add `FPGA_CLK_MHZ=24` to the project's Preprocessor Definitions option (Code, Preprocessor) in the configuration being built. From the command line (from `mcu/segger_project/`; `emBuild.exe` is in the `bin` folder of the SEGGER Embedded Studio installation):
 
 ```sh
 emBuild -config Debug E155_Final_Project.emProject
-emBuild -config Debug -property "c_preprocessor_definitions=ARM_MATH_CM4;STM32L432xx;__STM32L432_SUBFAMILY;__STM32L4XX_FAMILY;TIMING_REPORT" E155_Final_Project.emProject
+emBuild -config Debug -property "c_preprocessor_definitions=ARM_MATH_CM4;STM32L432xx;__STM32L432_SUBFAMILY;__STM32L4XX_FAMILY;FPGA_CLK_MHZ=24" E155_Final_Project.emProject
 ```
 
-The `-property` option replaces the project's definitions, so the list
-repeats them.
+The `-property` option replaces the project's definitions, so the list repeats them.
+
+The demo application always logs diagnostics to the debug terminal (SEGGER RTT through the J-Link), one record per line with integer fields; the record formats are listed at the top of `mcu/src/diag.c`. At boot it logs the FPGA clock the build expects, the model load and SPRAM verify result and the random source. At boot and after every word it reads the FPGA status byte (PLL lock lost, core reset) and runs BOS + "alexandria" through the FPGA, comparing the 27 scores at every position with `mcu/src/refcheck_data.h`. Each sample step logs the prefix, position, raw 24-bit random value, picked token and all 27 scores, and each word logs its FPGA compute times. Nothing diagnostic appears on the VGA screen; without a debugger attached the log output is discarded and never stalls the program.
 
 Host-side MCU tests build with any C99 compiler, for example:
 
@@ -181,10 +171,7 @@ gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/display_test.c     mcu/src/displa
 ### 5. Power-up order
 
 1. Power the UPduino and let it configure from flash.
-2. Start the MCU (power, or press its reset button). It loads the weights
-   and program over SPI and reads the weights back, retrying every 100 ms
-   for about 2 s. If they never match, it prints the failure on the debug
-   console and stops; press the MCU reset once the FPGA is configured.
+2. Start the MCU (power, or press its reset button). It loads the weights and program over SPI and reads the weights back, retrying every 100 ms for about 2 s. If they never match, it logs the failure and stops; press the MCU reset once the FPGA is configured.
 3. Type a prefix on the PS/2 keyboard and press Enter.
 
 The FPGA reset button does not clear the weights or the program, but

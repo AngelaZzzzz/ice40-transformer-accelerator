@@ -1,14 +1,15 @@
 // main.c
 // Transformer text generator host: keyboard input, FPGA inference, sampling
 // and display. MODE selects the SPI, PS/2 or bring-up hardware test, or the
-// application. With TIMING_REPORT defined, the application prints the FPGA
-// compute time per letter, the time from Enter to the finished name on the
-// screen and the word length after each word.
+// application. The application logs the records described in diag.c and,
+// at boot and after every word, reads the FPGA status byte and runs the
+// reference sequence check.
 
 #include <stdio.h>
 
 #include "STM32L432KC.h"
 #include "bringup.h"
+#include "diag.h"
 #include "display.h"
 #include "fpga.h"
 #include "generate.h"
@@ -109,59 +110,50 @@ static void put_letters(const char *letters, int n, int generated) {
     }
 }
 
-static int load_model(void) {
+static int load_model(uint32_t *mismatches) {
     uint32_t start = timing_cycles();
+    uint32_t attempts = 0;
 
     while (1) {
         model_load();
-        uint32_t mismatches = model_verify_weights();
-        if (mismatches == 0) {
-            return 1;
-        }
-        if (timing_elapsed_us(start) >= LOAD_TIMEOUT_US) {
-            printf("model load failed: %lu bytes mismatched after %lu ms\n",
-                   (unsigned long) mismatches,
-                   (unsigned long) (timing_elapsed_us(start) / 1000));
-            return 0;
+        attempts++;
+        *mismatches = model_verify_weights();
+        int ok = (*mismatches == 0);
+        if (ok || timing_elapsed_us(start) >= LOAD_TIMEOUT_US) {
+            diag_load(ok, attempts, *mismatches,
+                      timing_elapsed_us(start) / 1000);
+            return ok;
         }
         delay_us(LOAD_RETRY_US);
     }
 }
 
-#ifdef TIMING_REPORT
-static void report_timing(uint32_t word_us, int typed, int generated) {
-    generate_timing_t timing;
-    uint32_t mean_tenths = 0;
+static void run_checks(void) {
+    refcheck_t ref;
 
-    generate_timing(&timing);
-    if (timing.runs > 0) {
-        mean_tenths = 10 * timing.total_us / timing.runs;
-    }
-    printf("compute per letter: %lu runs, min %lu us, mean %lu.%lu us, "
-           "max %lu us\n", (unsigned long) timing.runs,
-           (unsigned long) timing.min_us,
-           (unsigned long) (mean_tenths / 10),
-           (unsigned long) (mean_tenths % 10),
-           (unsigned long) timing.max_us);
-    printf("Enter to name on screen: %lu us\n", (unsigned long) word_us);
-    printf("word length: %d letters (%d typed, %d generated)\n",
-           typed + generated, typed, generated);
+    diag_status();
+    diag_refcheck(&ref);
 }
-#endif
 
 static void app(void) {
     char prefix[GENERATE_MAX_LETTERS + 1];
     char word[GENERATE_MAX_LETTERS + 1];
+    uint32_t mismatches;
     int length = 0;
     char key;
 
+    diag_init();
     fpga_init();
-    if (!load_model()) {
-        return;
-    }
+    diag_boot();
+    int loaded = load_model(&mismatches);
     sample_init();
+    diag_rng(sample_hw_rng());
     ps2_init();
     display_init();
+    if (!loaded) {
+        return;
+    }
+    run_checks();
     prefix[0] = '\0';
 
     while (1) {
@@ -180,21 +172,20 @@ static void app(void) {
                 display_backspace();
             }
         } else if (key == '\n') {
-#ifdef TIMING_REPORT
+            diag_next_word();
             uint32_t start = timing_cycles();
-#endif
             int count = generate(prefix, word, sizeof word);
             if (count < 0) {
-                printf("generate failed: %d\n", count);
+                diag_gen_fail(count);
                 count = 0;
             }
             put_letters(word, count, 1);
-#ifdef TIMING_REPORT
-            report_timing(timing_elapsed_us(start), length, count);
-#endif
+            uint32_t word_us = timing_elapsed_us(start);
             display_newline();
+            diag_timing(word_us, length, count);
             length = 0;
             prefix[0] = '\0';
+            run_checks();
         }
     }
 }

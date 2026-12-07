@@ -11,9 +11,11 @@
 //
 // generate_timing reports the FPGA compute time of each run in the last
 // call: from the end of the RUN frame to DONE, which leaves out about 1 us
-// between the run pulse and chip select rising.
+// between the run pulse and chip select rising. Each sample is logged with
+// diag_step between runs, outside the timed interval.
 
 #include "generate.h"
+#include "diag.h"
 #include "fpga.h"
 #include "sample.h"
 #include "timing.h"
@@ -72,8 +74,10 @@ int generate(const char *prefix, char *out, int max_out) {
     }
 
     while (length < GENERATE_MAX_LETTERS && count < max_out - 1) {
+        uint32_t random24;
         fpga_read_scores(scores);
-        uint8_t token = sample_next(scores);
+        uint8_t token = sample_next(scores, &random24);
+        diag_step(prefix, length, random24, token, scores);
         if (token == BOS) {
             break;
         }

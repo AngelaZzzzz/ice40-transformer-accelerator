@@ -1,7 +1,8 @@
 // sample_rng.c
 // Random source for sampling: the STM32L432 RNG clocked from HSI48, or a
 // xorshift32 generator seeded from the DWT cycle counter if the RNG does
-// not start or reports a seed or clock error.
+// not start or reports a seed or clock error. sample_next forms u from the
+// top 24 bits of a 32-bit random word and returns those bits in random24.
 
 #include "sample.h"
 #include "STM32L432KC.h"
@@ -61,7 +62,8 @@ int sample_hw_rng(void) {
     return hw_rng;
 }
 
-uint8_t sample_next(const int16_t scores[27]) {
-    float u = (float) (random32() >> 8) / 16777216.0f;
+uint8_t sample_next(const int16_t scores[27], uint32_t *random24) {
+    *random24 = random32() >> 8;
+    float u = (float) *random24 / 16777216.0f;
     return sample_index(scores, u, SAMPLE_TEMPERATURE, model_logit_frac());
 }
