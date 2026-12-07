@@ -43,7 +43,7 @@ Unit inputs are random, with the int16 edge values -32768, -32767, -1, 0, 1, 327
 
 ## Running the testbenches
 
-All testbenches use Icarus Verilog and print `PASSED` or `FAILED: n errors` on their last line. Run from `fpga/` (`lut_rom_tb` runs `vvp` from `fpga/mem` so that `exp_lut.mem` is found):
+All testbenches use Icarus Verilog and print `PASSED` or `TEST PASSED` on success (`FAILED: n errors` or `TEST FAILED` on failure). Run from `fpga/` (`lut_rom_tb` runs `vvp` from `fpga/mem` so that `exp_lut.mem` is found):
 
 ```
 iverilog -g2012 -o spi_slave_tb.vvp sim/tb/spi_slave_tb.sv sim/models/spi_master_bfm.sv rtl/ctrl/spi_slave.sv rtl/ctrl/synchronizer.sv
@@ -51,9 +51,6 @@ vvp -n spi_slave_tb.vvp
 
 iverilog -g2012 -o cmd_decoder_tb.vvp sim/tb/cmd_decoder_tb.sv sim/models/spi_master_bfm.sv rtl/ctrl/spi_slave.sv rtl/ctrl/cmd_decoder.sv rtl/ctrl/synchronizer.sv
 vvp -n cmd_decoder_tb.vvp
-
-iverilog -g2012 -o spi_test_top_tb.vvp sim/tb/spi_test_top_tb.sv sim/models/spi_master_bfm.sv sim/models/HSOSC.sv rtl/spi_test_top.sv rtl/ctrl/reset_gen.sv rtl/ctrl/synchronizer.sv rtl/ctrl/spi_slave.sv rtl/ctrl/cmd_decoder.sv
-vvp -n spi_test_top_tb.vvp
 
 iverilog -g2012 -o lut_rom_tb.vvp sim/tb/lut_rom_tb.sv rtl/ctrl/lut_rom.sv
 cd mem && vvp -n ../lut_rom_tb.vvp
@@ -69,7 +66,7 @@ iverilog -g2012 -o vreg_file_tb.vvp sim/tb/vreg_file_tb.sv rtl/mem/vreg_file.sv
 cd mem && vvp -n ../vreg_file_tb.vvp
 ```
 
-`sim/models/` holds simulation-only models (`HSOSC`, `PLL_B`, `SP256K`, and the SPI master bus-functional model `spi_master_bfm`); they are never added to a synthesis project.
+`sim/models/` holds simulation-only models (`HSOSC`, `PLL_B`, `SP256K`, `pmi_dsp`, and the SPI master bus-functional model `spi_master_bfm`); they are never added to a synthesis project.
 
 VGA testbenches (`font_rom_tb`, `text_buffer_tb` and `text_renderer_tb` read `font.mem`, so they run `vvp` from `fpga/mem`; `text_renderer_tb` also writes one rendered frame to `text_renderer_tb.ppm` there (gitignored), which can be opened in an image viewer). `fpga/mem/font.mem` is written by `python tools/make_font.py unscii-16.hex` from the public-domain unscii-16 font (http://viznut.fi/unscii/unscii-16.hex):
 
@@ -88,8 +85,13 @@ iverilog -g2012 -o text_buffer_tb.vvp sim/tb/text_buffer_tb.sv rtl/vga/text_buff
 iverilog -g2012 -o text_renderer_tb.vvp sim/tb/text_renderer_tb.sv rtl/vga/text_renderer.sv rtl/vga/vga_timing.sv rtl/vga/text_buffer.sv rtl/vga/font_rom.sv
 cd mem && vvp -n ../font_rom_tb.vvp && vvp -n ../text_buffer_tb.vvp && vvp -n ../text_renderer_tb.vvp
 
-iverilog -g2012 -o vga_demo_top_tb.vvp sim/tb/vga_demo_top_tb.sv syn/vga_demo/vga_demo_top.sv sim/models/HSOSC.sv sim/models/PLL_B.sv rtl/ctrl/reset_gen.sv rtl/ctrl/synchronizer.sv rtl/vga/*.sv
-cd mem && vvp -n ../vga_demo_top_tb.vvp
+```
+
+The execution-unit testbenches (`kv_store_tb`, `mac_lane_tb`, `matvec_engine_tb`, `requant_tb`, `rmsnorm_unit_tb`, `softmax_unit_tb`, `spram_mem_tb`, `vecop_tb`) compile with the full source list, `-s` naming the top. `rmsnorm_unit_tb` and `softmax_unit_tb` read `sim/vectors/unit`, so run `vvp` from `fpga/mem`; for example:
+
+```
+iverilog -g2012 -s vecop_tb -o vecop_tb.vvp rtl/gpt_pkg.sv sim/tb/vecop_tb.sv rtl/ctrl/*.sv rtl/exec/*.sv rtl/mem/*.sv rtl/vga/*.sv sim/models/*.sv
+cd mem && vvp -n ../vecop_tb.vvp
 ```
 
 ## Bring-up
@@ -114,7 +116,7 @@ cd mem && vvp -n ../gpt_top_tb.vvp && vvp -n ../gpt_top_tb_bringup.vvp && vvp -n
 
 ## Host C tests
 
-The PS/2 decoder and the next-letter sampler have host-side C tests, run from the repository root:
+The PS/2 decoder, the next-letter sampler and the display logic have host-side C tests, run from the repository root:
 
 ```
 gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/ps2_decode_test.c mcu/src/ps2_decode.c -o ps2_decode_test
@@ -122,4 +124,7 @@ gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/ps2_decode_test.c mcu/src/ps2_dec
 
 gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/sample_test.c mcu/src/sample.c -lm -o sample_test
 ./sample_test
+
+gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/display_test.c mcu/src/display.c -o display_test
+./display_test
 ```

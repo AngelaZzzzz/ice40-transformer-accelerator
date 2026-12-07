@@ -5,7 +5,7 @@
 //   on the 8th SCK rising edge of each byte and sent during the next byte;
 //   the first byte after CS falls sends 0x00. MISO changes right after each
 //   detected SCK rising edge and is 0 while CS is inactive.
-//   Requires SCK <= fclk / 8 (5 MHz at 48 MHz).
+//   Requires SCK <= fclk / 8 (6 MHz at 48 MHz; the MCU uses 5 MHz).
 ////////////////////////////////////////////////////////////////////////////////
 
 module spi_slave(input  logic       clk,

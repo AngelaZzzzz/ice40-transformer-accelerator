@@ -118,4 +118,3 @@ module kv_store
         else     done <= we_q && last_q;
 
 endmodule
-

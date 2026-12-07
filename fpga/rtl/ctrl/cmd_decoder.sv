@@ -241,5 +241,3 @@ module cmd_decoder(input  logic        clk,
     end
 
 endmodule
-
-

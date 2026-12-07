@@ -12,7 +12,7 @@
 // written in the same moment may return the old or new byte; the screen
 // shows the new one on the next frame.
 //
-// INIT_FILE, if given, sets the power-up contents (for a fixed test
+// INIT_FILE, if given, sets the power-up contents (the power-up
 // screen). Without it the EBRs power up at 0, which renders blank; in
 // simulation the cells start unknown until written.
 

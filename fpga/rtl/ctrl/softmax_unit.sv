@@ -359,5 +359,3 @@ module softmax_unit
         else     done <= wv && wlast;
 
 endmodule
-
-

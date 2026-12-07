@@ -5,7 +5,7 @@
 - Core clock `clk`: HSOSC at 48 MHz (CLKHF_DIV "0b00"). Nothing may depend on the exact frequency; the fallback is 24 MHz.
 - Pixel clock `pix_clk`: PLL from the UPduino's 12 MHz oscillator (`clk_12m`, P20 through the OSC jumper R16) at 25.125 MHz (section 8). Only VGA logic and the text buffer read port use it.
 - Reset `rst`: active high, synchronous, from `reset_gen` (power-on hold plus the P43 button); `pix_rst` is `rst` synchronized into `pix_clk` and held until PLL lock.
-- Radiant primitives: SP256K (SPRAM), MAC16 via `pmi_dsp` or the IP Catalog, PLL from the IP Catalog, HSOSC.
+- Radiant primitives: SP256K (SPRAM), MAC16 via `pmi_dsp`, PLL_B (instantiated directly in `vga_pll`), HSOSC.
 - Shared ports use an OR-bus: every unit drives all of its shared-port outputs (SPRAM core port, vector-register ports, score-buffer write, lane-0 borrow) to 0 whenever it is not executing, and `gpt_top` ORs them together. `done` outputs are ORed into `unit_done`.
 - Shared definitions live in `gpt_pkg.sv`; import it, never duplicate constants.
 
@@ -57,78 +57,78 @@ Program per letter (about 54 instructions): EMBED x; RMSNORM x -> x; per layer: 
 ```systemverilog
 package gpt_pkg;
 
-  // ---------------------------------------------------------------------
-  // Model shape
-  // ---------------------------------------------------------------------
-  localparam int D     = 64;
-  localparam int HEADS = 4;
-  localparam int HD    = 16;
-  localparam int T     = 16;
-  localparam int V     = 27;
-  localparam int BOS   = 26;
-  localparam int LANES = 8;
+    // -------------------------------------------------------------------------
+    // Model shape
+    // -------------------------------------------------------------------------
+    localparam int D     = 64;
+    localparam int HEADS = 4;
+    localparam int HD    = 16;
+    localparam int T     = 16;
+    localparam int V     = 27;
+    localparam int BOS   = 26;
+    localparam int LANES = 8;
 
-  // ---------------------------------------------------------------------
-  // Instructions
-  // ---------------------------------------------------------------------
-  typedef enum logic [3:0] {
-    OP_HALT    = 4'h0,
-    OP_EMBED   = 4'h1,
-    OP_MATVEC  = 4'h2,
-    OP_KVSTORE = 4'h3,
-    OP_VADD    = 4'h4,
-    OP_VMUL    = 4'h5,
-    OP_VRELU   = 4'h6,
-    OP_RMSNORM = 4'h7,
-    OP_SOFTMAX = 4'h8
-  } op_t;
+    // -------------------------------------------------------------------------
+    // Instructions
+    // -------------------------------------------------------------------------
+    typedef enum logic [3:0] {
+        OP_HALT    = 4'h0,
+        OP_EMBED   = 4'h1,
+        OP_MATVEC  = 4'h2,
+        OP_KVSTORE = 4'h3,
+        OP_VADD    = 4'h4,
+        OP_VMUL    = 4'h5,
+        OP_VRELU   = 4'h6,
+        OP_RMSNORM = 4'h7,
+        OP_SOFTMAX = 4'h8
+    } op_t;
 
-  typedef struct packed {
-    op_t         op;
-    logic [6:0]  src;
-    logic [6:0]  dst;
-    logic [13:0] base;
-    logic [4:0]  rows_m1;
-    logic [4:0]  cols_m1;
-    logic [3:0]  shift;
-    logic [1:0]  flags;
-  } instr_t;
+    typedef struct packed {
+        op_t         op;
+        logic [6:0]  src;
+        logic [6:0]  dst;
+        logic [13:0] base;
+        logic [4:0]  rows_m1;
+        logic [4:0]  cols_m1;
+        logic [3:0]  shift;
+        logic [1:0]  flags;
+    } instr_t;
 
-  localparam int F_SAT8 = 0;
-  localparam int F_ALT  = 1;
+    localparam int F_SAT8 = 0;
+    localparam int F_ALT  = 1;
 
-  // ---------------------------------------------------------------------
-  // SPRAM map (64-bit word addresses)
-  // ---------------------------------------------------------------------
-  localparam logic [13:0] A_TOK  = 14'h0000;
-  localparam logic [13:0] A_POS  = 14'h0100;
-  localparam logic [13:0] A_L0   = 14'h0180;
-  localparam logic [13:0] A_L1   = 14'h1980;
-  localparam logic [13:0] A_OUT  = 14'h3180;
-  localparam logic [13:0] A_K0   = 14'h3280;
-  localparam logic [13:0] A_V0   = 14'h3300;
-  localparam logic [13:0] A_K1   = 14'h3380;
-  localparam logic [13:0] A_V1   = 14'h3400;
+    // -------------------------------------------------------------------------
+    // SPRAM map (64-bit word addresses)
+    // -------------------------------------------------------------------------
+    localparam logic [13:0] A_TOK  = 14'h0000;
+    localparam logic [13:0] A_POS  = 14'h0100;
+    localparam logic [13:0] A_L0   = 14'h0180;
+    localparam logic [13:0] A_L1   = 14'h1980;
+    localparam logic [13:0] A_OUT  = 14'h3180;
+    localparam logic [13:0] A_K0   = 14'h3280;
+    localparam logic [13:0] A_V0   = 14'h3300;
+    localparam logic [13:0] A_K1   = 14'h3380;
+    localparam logic [13:0] A_V1   = 14'h3400;
 
-  localparam logic [13:0] O_WQ   = 14'h0000;
-  localparam logic [13:0] O_WK   = 14'h0200;
-  localparam logic [13:0] O_WV   = 14'h0400;
-  localparam logic [13:0] O_WO   = 14'h0600;
-  localparam logic [13:0] O_W1   = 14'h0800;
-  localparam logic [13:0] O_W2   = 14'h1000;
+    localparam logic [13:0] O_WQ   = 14'h0000;
+    localparam logic [13:0] O_WK   = 14'h0200;
+    localparam logic [13:0] O_WV   = 14'h0400;
+    localparam logic [13:0] O_WO   = 14'h0600;
+    localparam logic [13:0] O_W1   = 14'h0800;
+    localparam logic [13:0] O_W2   = 14'h1000;
 
-  // ---------------------------------------------------------------------
-  // Vector-register map (units of 8 words)
-  // ---------------------------------------------------------------------
-  localparam logic [6:0] VR_X  = 7'd0;
-  localparam logic [6:0] VR_XN = 7'd8;
-  localparam logic [6:0] VR_Q  = 7'd16;
-  localparam logic [6:0] VR_K  = 7'd24;
-  localparam logic [6:0] VR_V  = 7'd32;
-  localparam logic [6:0] VR_A  = 7'd40;
-  localparam logic [6:0] VR_S  = 7'd48;
-  localparam logic [6:0] VR_T  = 7'd56;
-  localparam logic [6:0] VR_H  = 7'd64;
+    // -------------------------------------------------------------------------
+    // Vector-register map (units of 8 words)
+    // -------------------------------------------------------------------------
+    localparam logic [6:0] VR_X  = 7'd0;
+    localparam logic [6:0] VR_XN = 7'd8;
+    localparam logic [6:0] VR_Q  = 7'd16;
+    localparam logic [6:0] VR_K  = 7'd24;
+    localparam logic [6:0] VR_V  = 7'd32;
+    localparam logic [6:0] VR_A  = 7'd40;
+    localparam logic [6:0] VR_S  = 7'd48;
+    localparam logic [6:0] VR_T  = 7'd56;
+    localparam logic [6:0] VR_H  = 7'd64;
 
 endpackage
 ```
@@ -173,7 +173,7 @@ SPI load and readback happen only while the sequencer is idle; `spram_mem` selec
 
 ## 7. SPI commands
 
-Mode 0, MSB first, SCK at most 1/8 of the FPGA core clock: 5 MHz with the 48 MHz core clock, 2.5 MHz with the 24 MHz fallback (`GPT_CLK_MHZ` in `fpga/syn/gpt_top/build.tcl`, `FPGA_CLK_MHZ` in `mcu/src/fpga.h`). CS low starts a command, CS high ends it. First byte is the opcode; multi-byte fields are MSB first. The FPGA samples CS through a two-flop synchronizer in its core clock, so the MCU holds CS low at least 1 us before the first byte and keeps CS high at least 1 us between commands.
+Mode 0, MSB first, SCK at most 1/8 of the FPGA core clock (6 MHz at 48 MHz, 3 MHz at 24 MHz); the MCU uses 5 MHz with the 48 MHz core clock and 2.5 MHz with the 24 MHz fallback (`GPT_CLK_MHZ` in `fpga/syn/gpt_top/build.tcl`, `FPGA_CLK_MHZ` in `mcu/src/fpga.h`). CS low starts a command, CS high ends it. First byte is the opcode; multi-byte fields are MSB first. The FPGA samples CS through a two-flop synchronizer in its core clock, so the MCU holds CS low at least 1 us before the first byte and keeps CS high at least 1 us between commands.
 
 Pins (FPGA - MCU): SCK P26 - PA5, MOSI P10 - PB5, MISO P12 - PB4, CS_N P13 - PA11, DONE P27 - PA6; reset button P43 (`rst_n`, pull-up); 12 MHz oscillator `clk_12m` P20 (through the UPduino OSC jumper, R16).
 

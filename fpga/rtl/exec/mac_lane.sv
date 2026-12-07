@@ -20,7 +20,7 @@
 // multiply path stays inside the DSP block. When the same registers were
 // written in plain RTL, synthesis left them in fabric and merged the
 // shared activation register across lanes, and the routing to and from
-// the DSP blocks limited the feasibility build to 46.8 MHz.
+// the DSP blocks limited an early synthesis run to 46.8 MHz.
 //
 // The accumulator is in fabric because the MAC16 accumulator cannot start
 // a new sum from the product in one cycle: its load input replaces the
@@ -109,5 +109,3 @@ module mac_lane(input  logic               clk,
         else if (en2) acc <= clr2 ? $signed(prod) : $signed(sum);
 
 endmodule
-
-
