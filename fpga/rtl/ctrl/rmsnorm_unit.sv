@@ -91,7 +91,11 @@ module rmsnorm_unit
     logic [5:0]         shm1;     // sh - 1
     logic [24:0]        ms_n;     // ms with its leading one at bit 24
     logic [15:0]        r_q;
-    logic signed [31:0] s5, s6;
+    logic signed [31:0] s5;
+    // syn_preserve keeps s6 a register: without it LSE moved s6 into
+    // t6's adder and widened the carry-in s6[0] to all of s6, so t6
+    // came out as s6 + (s6 >>> 1), three times the result.
+    (* syn_preserve = 1 *) logic signed [31:0] s6;
     logic signed [32:0] t6;
 
     // Write port registers
