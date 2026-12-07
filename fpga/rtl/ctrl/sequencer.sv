@@ -10,13 +10,6 @@
 // instr, letter and pos change only in LOAD, so they stay stable from start
 // through the unit's final writes. run is ignored while busy. The run also
 // ends after the instruction at pc = 255. done_flag drives the DONE pin.
-//
-// pc advances in ISSUE, not WAIT: the instruction is already in instr, and
-// pm_raddr is next read in FETCH. last records pc = 255 before the
-// increment, so WAIT only tests unit_done and last. Synthesis drives the
-// program memory's read address from pc's next-state logic, which in WAIT
-// went through unit_done and an 8-bit compare and missed 48 MHz by 2.5 ns;
-// in ISSUE it depends only on state and the registered opcode.
 
 module sequencer
     import gpt_pkg::*;
@@ -39,7 +32,6 @@ module sequencer
     statetype state;
 
     logic [7:0] pc;
-    logic       last;           // the issued instruction was at pc = 255
 
     assign pm_raddr = pc;
 
@@ -47,7 +39,6 @@ module sequencer
         if (rst) begin
             state <= IDLE;
             pc <= 8'd0;
-            last <= 1'b0;
             instr <= '0;
             letter <= 5'd0;
             pos <= 4'd0;
@@ -79,18 +70,17 @@ module sequencer
                         state <= IDLE;
                     end else begin
                         start <= 1'b1;
-                        last <= (pc == 8'hFF);
-                        pc <= pc + 8'd1;
                         state <= WAIT;
                     end
                 end
                 WAIT: begin
                     if (unit_done) begin
-                        if (last) begin
+                        if (pc == 8'hFF) begin
                             busy <= 1'b0;
                             done_flag <= 1'b1;
                             state <= IDLE;
                         end else begin
+                            pc <= pc + 8'd1;
                             state <= FETCH;
                         end
                     end

@@ -9,13 +9,6 @@
 //   does not depend on rx_byte.
 //   READ_STATUS captures status into tx_byte on the opcode byte and pulses
 //   status_rd in the same cycle, so the source can clear what was read.
-//   rx_byte and rx_valid are registered here (rx_q, rxv_q) before any
-//   decoding, so every decision starts at a local flip-flop instead of
-//   spi_slave's, which can sit across the device; the one cycle of delay
-//   is free, since tx_byte is sent only from the next byte on. The
-//   READ_SPRAM start address is incremented the cycle after it arrives
-//   (bump), from addr, so no adder follows the received byte. Both
-//   changes close timing at 48 MHz.
 ////////////////////////////////////////////////////////////////////////////////
 
 module cmd_decoder(input  logic        clk,
@@ -78,17 +71,14 @@ module cmd_decoder(input  logic        clk,
     // apart, so addr_p1 has settled before any byte uses it.
     logic [13:0] addr_p1;
     logic        clear_q;
-    logic [7:0]  rx_q;          // rx_byte, registered
-    logic        rxv_q;         // rx_valid, registered
-    logic        bump;          // add 1 to addr (READ_SPRAM start)
 
     assign spi_wdata = write_word;
     assign pm_wdata  = prog_word;
 
     assign next_lane = byte_count + 3'd1;
 
-    assign status_rd = rxv_q && !clear_q && state == OPCODE &&
-                       rx_q == READ_STATUS;
+    assign status_rd = rx_valid && !clear_q && state == OPCODE &&
+                       rx_byte == READ_STATUS;
 
     always_ff @(posedge clk) begin
         spi_we <= 1'b0;
@@ -102,9 +92,6 @@ module cmd_decoder(input  logic        clk,
         read_pending <= spi_re;
         score_pending <= score_req;
         clear_q <= rst || !cs_active || cs_start;
-        rx_q <= rx_byte;
-        rxv_q <= rx_valid && !rst;
-        bump <= 1'b0;
         addr_p1 <= addr + 14'd1;
 
         if (clear_q) begin
@@ -114,8 +101,6 @@ module cmd_decoder(input  logic        clk,
             first_read <= 1'b0;
             sb_raddr <= 5'd0;
         end else begin
-            if (bump) addr <= addr + 14'd1;
-
             if (score_inc) begin
                 sb_raddr <= sb_raddr + 5'd1;
                 score_req <= 1'b1;
@@ -137,17 +122,17 @@ module cmd_decoder(input  logic        clk,
                 end
             end
 
-            if (rxv_q) begin
+            if (rx_valid) begin
                 case (state)
                     OPCODE: begin
-                        op_wspram  <= (rx_q == WRITE_SPRAM);
-                        op_rspram  <= (rx_q == READ_SPRAM);
-                        op_wprog   <= (rx_q == WRITE_PROG);
-                        op_rscores <= (rx_q == READ_SCORES);
-                        op_wchar   <= (rx_q == WRITE_CHAR);
-                        op_scroll  <= (rx_q == SCROLL);
+                        op_wspram  <= (rx_byte == WRITE_SPRAM);
+                        op_rspram  <= (rx_byte == READ_SPRAM);
+                        op_wprog   <= (rx_byte == WRITE_PROG);
+                        op_rscores <= (rx_byte == READ_SCORES);
+                        op_wchar   <= (rx_byte == WRITE_CHAR);
+                        op_scroll  <= (rx_byte == SCROLL);
                         byte_count <= 3'd0;
-                        case (rx_q)
+                        case (rx_byte)
                             WRITE_SPRAM, READ_SPRAM, WRITE_CHAR: begin
                                 state <= ADDR_HI;
                             end
@@ -167,33 +152,32 @@ module cmd_decoder(input  logic        clk,
                     end
 
                     ADDR_HI: begin
-                        addr[13:8] <= rx_q[5:0];
+                        addr[13:8] <= rx_byte[5:0];
                         state <= ADDR_LO;
                     end
 
                     ADDR_LO: begin
                         state <= DATA;
                         if (op_rspram) begin
-                            spi_addr <= {addr[13:8], rx_q};
+                            spi_addr <= {addr[13:8], rx_byte};
                             spi_re <= 1'b1;
-                            addr[7:0] <= rx_q;
-                            bump <= 1'b1;
+                            addr <= {addr[13:8], rx_byte} + 14'd1;
                             first_read <= 1'b1;
                         end else begin
-                            addr[7:0] <= rx_q;
+                            addr[7:0] <= rx_byte;
                         end
                     end
 
                     ARG: begin
                         if (op_scroll) begin
-                            scroll_data <= rx_q[3:0];
+                            scroll_data <= rx_byte[3:0];
                             scroll_we <= 1'b1;
                             state <= IGNORE;
                         end else if (byte_count == 3'd0) begin
-                            run_letter <= rx_q[4:0];
+                            run_letter <= rx_byte[4:0];
                             byte_count <= 3'd1;
                         end else begin
-                            run_pos <= rx_q[3:0];
+                            run_pos <= rx_byte[3:0];
                             run <= 1'b1;
                             state <= IGNORE;
                         end
@@ -203,7 +187,7 @@ module cmd_decoder(input  logic        clk,
                         // Exactly one flag is set in DATA (one-hot case)
                         case (1'b1)
                             op_wspram: begin
-                                write_word[8 * byte_count +: 8] <= rx_q;
+                                write_word[8 * byte_count +: 8] <= rx_byte;
                                 if (byte_count == 3'd7) begin
                                     spi_addr <= addr;
                                     spi_we <= ~busy;
@@ -221,7 +205,7 @@ module cmd_decoder(input  logic        clk,
                                 end
                             end
                             op_wprog: begin
-                                prog_word <= {prog_word[39:0], rx_q};
+                                prog_word <= {prog_word[39:0], rx_byte};
                                 if (byte_count == 3'd5) begin
                                     pm_waddr <= addr[7:0];
                                     pm_we <= 1'b1;
@@ -243,7 +227,7 @@ module cmd_decoder(input  logic        clk,
                             op_wchar: begin
                                 tb_we <= 1'b1;
                                 tb_addr <= addr[9:0];
-                                tb_data <= rx_q;
+                                tb_data <= rx_byte;
                                 addr <= addr_p1;
                             end
                             default: state <= IGNORE;
