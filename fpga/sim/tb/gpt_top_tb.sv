@@ -461,10 +461,21 @@ module gpt_top_tb();
         check_status_read(8'h02, "after power-up");
         check_status_read(8'h00, "after a read");
 
+        // A lock dip sets the lock-lost flag but leaves the pixel-clock
+        // logic out of reset (the display keeps running)
         force dut.pll.pll.LOCK = 1'b0;
         #1000;
+        assert (dut.pix_rst === 1'b0) else begin
+            errors++;
+            $error("pix_rst = %b during a lock dip, expected 0",
+                   dut.pix_rst);
+        end
         release dut.pll.pll.LOCK;
         #1000;
+        assert (dut.pix_rst === 1'b0) else begin
+            errors++;
+            $error("pix_rst = %b after a lock dip, expected 0", dut.pix_rst);
+        end
         check_status_read(8'h01, "after a lock dip");
         check_status_read(8'h00, "after a read");
 
