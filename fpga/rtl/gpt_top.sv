@@ -37,6 +37,7 @@ module gpt_top
     logic        pix_clk, pix_rst, pll_lock, pix_run;
     logic        lock_core;
     logic        lock_q = 1'b0;
+    logic        lock_seen = 1'b0;
     logic        lock_lost = 1'b0;
     logic        rst_seen = 1'b0;
     logic        status_rd;
@@ -148,10 +149,18 @@ module gpt_top
         .q(lock_core)
     );
 
+    // The pixel-clock logic leaves reset at the first lock and stays out
+    // of it until the next core reset: a later lock drop is only counted
+    // in the status byte. Resetting on every drop blanked the screen after
+    // each generated word (lock fell on every word on silicon).
+    always_ff @(posedge clk)
+        if (rst)            lock_seen <= 1'b0;
+        else if (lock_core) lock_seen <= 1'b1;
+
     synchronizer #(.WIDTH(1)) pix_rst_sync(
         .clk(pix_clk),
         .rst(1'b0),
-        .d(lock_core & ~rst),
+        .d(lock_seen & ~rst),
         .q(pix_run)
     );
 
