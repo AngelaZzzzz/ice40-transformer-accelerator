@@ -68,8 +68,13 @@ module cmd_decoder(input  logic        clk,
     logic        read_pending, score_req, score_pending, first_read;
     logic        score_inc;
     // addr + 1, registered. Data bytes arrive at least 8 SCK periods
-    // apart, so addr_p1 has settled before any byte uses it.
+    // apart, so addr_p1 has settled before any byte uses it. READ_SPRAM's
+    // first increment also goes through it: ADDR_LO loads addr without the
+    // + 1, and addr takes addr_p1 two cycles later (addr_bump, addr_bump_q),
+    // long before the first data byte, so no adder follows rx_byte.
     logic [13:0] addr_p1;
+    logic        addr_bump;    // READ_SPRAM: advance addr past the first word
+    logic        addr_bump_q;  // addr_p1 holds the loaded address + 1
     logic        clear_q;
 
     assign spi_wdata = write_word;
@@ -93,6 +98,9 @@ module cmd_decoder(input  logic        clk,
         score_pending <= score_req;
         clear_q <= rst || !cs_active || cs_start;
         addr_p1 <= addr + 14'd1;
+        addr_bump <= 1'b0;
+        addr_bump_q <= addr_bump;
+        if (addr_bump_q) addr <= addr_p1;
 
         if (clear_q) begin
             state <= OPCODE;
@@ -161,7 +169,8 @@ module cmd_decoder(input  logic        clk,
                         if (op_rspram) begin
                             spi_addr <= {addr[13:8], rx_byte};
                             spi_re <= 1'b1;
-                            addr <= {addr[13:8], rx_byte} + 14'd1;
+                            addr <= {addr[13:8], rx_byte};
+                            addr_bump <= 1'b1;
                             first_read <= 1'b1;
                         end else begin
                             addr[7:0] <= rx_byte;

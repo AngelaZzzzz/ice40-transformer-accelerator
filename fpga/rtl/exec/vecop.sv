@@ -227,7 +227,13 @@ module vecop
             end
 
             case (state)
-                S_IDLE:
+                S_IDLE: begin
+                    // Loaded on every idle cycle, with no condition: nothing
+                    // reads tok_a or pos_a before S_E_ADDR, and instr, letter
+                    // and pos are stable from two cycles before start, so the
+                    // cycle that sees go loads the addresses EMBED uses.
+                    tok_a <= instr.base + {6'b0, letter, 3'b000};
+                    pos_a <= instr.base + {5'b0, 1'b1, 1'b0, pos, 3'b000};
                     if (go) begin
                         i       <= '0;
                         lane    <= '0;
@@ -235,9 +241,6 @@ module vecop
                         sh_q    <= instr.shift;
                         hi_q    <= embed_hi(instr.shift);
                         lo_q    <= embed_lo(instr.shift);
-                        tok_a   <= instr.base + {6'b0, letter, 3'b000};
-                        pos_a   <= instr.base
-                                   + {5'b0, 1'b1, 1'b0, pos, 3'b000};
                         case (instr.op)
                             OP_EMBED: begin
                                 state <= S_E_ADDR;
@@ -246,6 +249,7 @@ module vecop
                             default:  state <= S_STREAM;
                         endcase
                     end
+                end
 
                 // EMBED. S_E_ADDR takes the address from tok_a, so no adder
                 // on instr.base feeds the SPRAM address mux.

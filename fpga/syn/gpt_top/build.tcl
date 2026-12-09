@@ -125,4 +125,3 @@ prj_run Synthesis -impl impl_1
 prj_run Map -impl impl_1
 prj_run PAR -impl impl_1
 prj_run Export -impl impl_1
-prj_close
