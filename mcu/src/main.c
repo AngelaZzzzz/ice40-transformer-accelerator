@@ -73,9 +73,16 @@ static void report_timing(uint32_t word_us, int typed, int generated) {
 }
 #endif
 
+// The current line's word, typed (white) and generated (green) letters
+// alike, is the prefix the next Enter completes. Backspace removes its last
+// letter whatever the color; on an empty line it reopens the word on the
+// row above (display_reopen), whose letters and colors then become the
+// word. Each line holds one word, so the cursor line is always the last
+// one with text and the line after it is blank.
 static void app(void) {
-    char prefix[GENERATE_MAX_LETTERS + 1];
     char word[GENERATE_MAX_LETTERS + 1];
+    uint8_t generated[GENERATE_MAX_LETTERS];
+    char completion[GENERATE_MAX_LETTERS + 1];
     int length = 0;
     char key;
 
@@ -86,7 +93,7 @@ static void app(void) {
     sample_init();
     ps2_init();
     display_init();
-    prefix[0] = '\0';
+    word[0] = '\0';
 
     while (1) {
         if (!ps2_get(&key)) {
@@ -94,31 +101,39 @@ static void app(void) {
         }
         if (key >= 'a' && key <= 'z') {
             if (length < GENERATE_MAX_LETTERS) {
-                prefix[length++] = key;
-                prefix[length] = '\0';
+                generated[length] = 0;
+                word[length++] = key;
+                word[length] = '\0';
                 display_putc(key, 0);
             }
         } else if (key == '\b') {
             if (length > 0) {
-                prefix[--length] = '\0';
+                word[--length] = '\0';
                 display_backspace();
+            } else {
+                int n = display_reopen(word, generated,
+                                       GENERATE_MAX_LETTERS);
+                if (n >= 0) {
+                    length = n;
+                    word[length] = '\0';
+                }
             }
         } else if (key == '\n') {
 #ifdef TIMING_REPORT
             uint32_t start = timing_cycles();
 #endif
-            int count = generate(prefix, word, sizeof word);
+            int count = generate(word, completion, sizeof completion);
             if (count < 0) {
                 printf("generate failed: %d\n", count);
                 count = 0;
             }
-            put_letters(word, count, 1);
+            put_letters(completion, count, 1);
 #ifdef TIMING_REPORT
             report_timing(timing_elapsed_us(start), length, count);
 #endif
             display_newline();
             length = 0;
-            prefix[0] = '\0';
+            word[0] = '\0';
         }
     }
 }
