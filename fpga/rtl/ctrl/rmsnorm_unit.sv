@@ -214,6 +214,9 @@ module rmsnorm_unit
 
     assign ms_n = ms << (5'd24 - b);
 
+    // No reset: each register is written at an earlier step than any read
+    // (lut_addr at step 2, before the table read), and lut_addr addresses
+    // only the rsqrt table, not a shared bus.
     always_ff @(posedge clk)
         if (state == S_NORM)
             case (n)
@@ -228,8 +231,6 @@ module rmsnorm_unit
                 3'd4: r_q <= lut_data;
                 default: ;
             endcase
-        else if (rst)
-            lut_addr <= '0;
 
     // ---------------------------------------------------------------------
     // Write port
@@ -242,8 +243,11 @@ module rmsnorm_unit
         end else begin
             wv    <= ov[8];
             wlast <= ol[8];
-            wd    <= sat16(t6);
         end
+
+    // Write data: no reset, read only while wv is set
+    always_ff @(posedge clk)
+        wd <= sat16(t6);
 
     always_ff @(posedge clk)
         if (rst || go) wcnt <= '0;
