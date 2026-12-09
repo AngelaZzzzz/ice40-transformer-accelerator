@@ -10,8 +10,9 @@
 //
 // A cycle-exact model predicts acc after every clock edge
 // from the input history, using the documented latency: inputs driven
-// before edge k reach acc after edge k + 3, and rst at edge k clears acc
-// and discards the inputs from the three cycles still in flight. acc is
+// before edge k reach acc after edge k + 3, and rst discards the inputs
+// still in the en/clr pipeline but leaves acc unchanged (acc has no
+// reset; it is unknown until the first clr, as the model is). acc is
 // compared every cycle, so a wrong latency, a lost or doubled term, or a
 // failure to hold all show up as mismatches.
 //
@@ -71,9 +72,7 @@ module mac_lane_tb();
         logic signed [31:0] p;
         @(negedge clk);
         if (m >= 1) begin
-            if (rst_at(m - 1))
-                exp_acc = '0;
-            else if (!rst_at(m - 2) && !rst_at(m - 3) && h_en[m - 3]) begin
+            if (!rst_at(m - 2) && !rst_at(m - 3) && h_en[m - 3]) begin
                 p       = 32'(h_a[m - 3]) * 32'(h_b[m - 3]);
                 exp_acc = (h_clr[m - 3] ? 32'sd0 : exp_acc) + p;
             end

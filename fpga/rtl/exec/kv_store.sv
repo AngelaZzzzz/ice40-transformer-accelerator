@@ -55,7 +55,9 @@ module kv_store
     assign alt   = instr.flags[F_ALT];
     assign byte1 = ra_data[7:0];
 
-    // Read: one channel per cycle
+    // Read: one channel per cycle. Control registers are reset; the data
+    // registers (c1, ra_ptr) have no reset, since each is written before
+    // anything reads it.
     always_ff @(posedge clk)
         if (rst) begin
             reading <= 1'b0;
@@ -63,21 +65,26 @@ module kv_store
             v1      <= 1'b0;
         end else begin
             v1 <= reading;
-            c1 <= c;
             if (go) begin
                 reading <= 1'b1;
                 c       <= '0;
-                ra_ptr  <= {instr.src, 3'b000};
             end else if (reading) begin
-                c      <= c + 6'd1;
-                ra_ptr <= ra_ptr + 10'd1;
+                c <= c + 6'd1;
                 if (c == 6'd63) reading <= 1'b0;
             end
         end
 
+    always_ff @(posedge clk) begin
+        c1 <= c;
+        if (go)           ra_ptr <= {instr.src, 3'b000};
+        else if (reading) ra_ptr <= ra_ptr + 10'd1;
+    end
+
     assign ra_addr = reading ? ra_ptr : '0;
 
-    // Write: registered SPRAM port
+    // Write: registered SPRAM port. K layout writes every channel, V layout
+    // every eighth (lane 7); the address, data, mask and gathered lanes
+    // have no reset.
     always_ff @(posedge clk)
         if (rst) begin
             we_q   <= 1'b0;
@@ -85,26 +92,28 @@ module kv_store
         end else begin
             we_q   <= 1'b0;
             last_q <= 1'b0;
-            if (v1) begin
-                if (!alt) begin
-                    we_q    <= 1'b1;
-                    addr_q  <= instr.base + {7'b0, c1[5:4], 5'b00000}
-                               + {9'b0, pos[3], 4'b0000}
-                               + {10'b0, c1[3:0]};
-                    wdata_q <= {8{byte1}};
-                    mask_q  <= 8'b1 << pos[2:0];
-                    last_q  <= (c1 == 6'd63);
-                end else if (c1[2:0] == 3'd7) begin
-                    we_q    <= 1'b1;
-                    addr_q  <= instr.base + {7'b0, c1[5:4], 5'b00000}
-                               + {9'b0, c1[3], 4'b0000}
-                               + {10'b0, pos};
-                    wdata_q <= {byte1, gath};
-                    mask_q  <= 8'hFF;
-                    last_q  <= (c1 == 6'd63);
-                end else begin
-                    gath[8 * c1[2:0] +: 8] <= byte1;
-                end
+            if (v1 && (!alt || c1[2:0] == 3'd7)) begin
+                we_q   <= 1'b1;
+                last_q <= (c1 == 6'd63);
+            end
+        end
+
+    always_ff @(posedge clk)
+        if (v1) begin
+            if (!alt) begin
+                addr_q  <= instr.base + {7'b0, c1[5:4], 5'b00000}
+                           + {9'b0, pos[3], 4'b0000}
+                           + {10'b0, c1[3:0]};
+                wdata_q <= {8{byte1}};
+                mask_q  <= 8'b1 << pos[2:0];
+            end else if (c1[2:0] == 3'd7) begin
+                addr_q  <= instr.base + {7'b0, c1[5:4], 5'b00000}
+                           + {9'b0, c1[3], 4'b0000}
+                           + {10'b0, pos};
+                wdata_q <= {byte1, gath};
+                mask_q  <= 8'hFF;
+            end else begin
+                gath[8 * c1[2:0] +: 8] <= byte1;
             end
         end
 

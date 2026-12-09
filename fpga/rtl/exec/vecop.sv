@@ -157,6 +157,7 @@ module vecop
     // Control
     // ---------------------------------------------------------------------
 
+    // Control registers: reset
     always_ff @(posedge clk)
         if (rst) begin
             state <= S_IDLE;
@@ -188,68 +189,34 @@ module vecop
             last2  <= 1'b0;
             skip   <= 1'b0;
 
-            // EMBED shift stage: lane sum registered last cycle
             if (e1) begin
-                e2      <= 1'b1;
-                ea2     <= ea1;
-                esh2    <= 16'($signed(esum1)) << sh_q[1:0];
-                sat_hi2 <= sat_hi1;
-                sat_lo2 <= sat_lo1;
-                elast2  <= elast1;
+                e2     <= 1'b1;
+                elast2 <= elast1;
             end
-
-            // EMBED write stage
             if (e2) begin
                 wv    <= 1'b1;
-                wa    <= ea2;
-                wd    <= sat_hi2 ? 16'h7FFF
-                       : sat_lo2 ? 16'h8000
-                       :           esh2 << {sh_q[3:2], 2'b00};
                 wlast <= elast2;
             end
-
-            // Stream sum stage: data read last cycle
             if (v1) begin
                 v2    <= 1'b1;
-                a2    <= a1;
-                x2    <= is_vadd ? vadd_sum(ra_data, rb_data)
-                                               : {ra_data[15], ra_data};
                 last2 <= last1;
             end
-
-            // Stream write stage
             if (v2) begin
                 wv    <= 1'b1;
-                wa    <= a2;
-                wd    <= is_vadd ? sat16(33'($signed(x2)))
-                                               : relu_elem(x2[15:0]);
                 wlast <= last2;
             end
 
             case (state)
-                S_IDLE: begin
-                    // Loaded on every idle cycle, with no condition: nothing
-                    // reads tok_a or pos_a before S_E_ADDR, and instr, letter
-                    // and pos are stable from two cycles before start, so the
-                    // cycle that sees go loads the addresses EMBED uses.
-                    tok_a <= instr.base + {6'b0, letter, 3'b000};
-                    pos_a <= instr.base + {5'b0, 1'b1, 1'b0, pos, 3'b000};
+                S_IDLE:
                     if (go) begin
-                        i       <= '0;
-                        lane    <= '0;
-                        ra_base <= is_vadd ? dst_a : src_a;
-                        sh_q    <= instr.shift;
-                        hi_q    <= embed_hi(instr.shift);
-                        lo_q    <= embed_lo(instr.shift);
+                        i    <= '0;
+                        lane <= '0;
                         case (instr.op)
-                            OP_EMBED: begin
-                                state <= S_E_ADDR;
-                            end
+                            OP_EMBED: state <= S_E_ADDR;
                             OP_VMUL:  skip  <= 1'b1;
                             default:  state <= S_STREAM;
                         endcase
                     end
-                end
 
                 // EMBED. S_E_ADDR takes the address from tok_a, so no adder
                 // on instr.base feeds the SPRAM address mux.
@@ -265,26 +232,15 @@ module vecop
                 S_E_POS: begin
                     sp_re_q   <= 1'b0;
                     sp_addr_q <= '0;
-                    tok_a     <= tok_a + 14'd1;
-                    pos_a     <= pos_a + 14'd1;
-                    tok_q     <= sp_rdata;
                     state     <= S_E_CAP;
                 end
-                S_E_CAP: begin
-                    pos_q <= sp_rdata;
+                S_E_CAP:
                     state <= S_E_WR;
-                end
                 S_E_WR: begin
                     e1     <= 1'b1;
-                    ea1    <= dst_a + {2'b00, i};
-                    esum1   <= lane_sum;
-                    sat_hi1 <= $signed(lane_sum) > $signed(hi_q);
-                    sat_lo1 <= $signed(lane_sum) < $signed(lo_q);
-                    tok_q   <= tok_q >> 8;
-                    pos_q   <= pos_q >> 8;
                     elast1 <= (i == last_i);
                     i      <= i + 8'd1;
-                    lane  <= lane + 3'd1;
+                    lane   <= lane + 3'd1;
                     if (lane == 3'd7) begin
                         if (i == last_i) begin
                             state <= S_IDLE;
@@ -299,7 +255,6 @@ module vecop
                 // VADD, VRELU
                 S_STREAM: begin
                     v1    <= 1'b1;
-                    a1    <= dst_a + {2'b00, i};
                     last1 <= (i == last_i);
                     i     <= i + 8'd1;
                     if (i == last_i) state <= S_DRAIN;
@@ -310,6 +265,75 @@ module vecop
                 default: state <= S_IDLE;
             endcase
         end
+
+    // Data registers: no reset. Each is written before anything reads it,
+    // so holding it through reset only cost a clock enable of !rst.
+    always_ff @(posedge clk) begin
+        // EMBED shift stage: lane sum registered last cycle
+        if (e1) begin
+            ea2     <= ea1;
+            esh2    <= 16'($signed(esum1)) << sh_q[1:0];
+            sat_hi2 <= sat_hi1;
+            sat_lo2 <= sat_lo1;
+        end
+
+        // EMBED write stage
+        if (e2) begin
+            wa <= ea2;
+            wd <= sat_hi2 ? 16'h7FFF
+                : sat_lo2 ? 16'h8000
+                :           esh2 << {sh_q[3:2], 2'b00};
+        end
+
+        // Stream sum stage: data read last cycle
+        if (v1) begin
+            a2 <= a1;
+            x2 <= is_vadd ? vadd_sum(ra_data, rb_data)
+                          : {ra_data[15], ra_data};
+        end
+
+        // Stream write stage
+        if (v2) begin
+            wa <= a2;
+            wd <= is_vadd ? sat16(33'($signed(x2)))
+                          : relu_elem(x2[15:0]);
+        end
+
+        case (state)
+            S_IDLE: begin
+                // Loaded on every idle cycle, with no condition: nothing
+                // reads tok_a or pos_a before S_E_ADDR, and instr, letter
+                // and pos are stable from two cycles before start, so the
+                // cycle that sees go loads the addresses EMBED uses.
+                tok_a <= instr.base + {6'b0, letter, 3'b000};
+                pos_a <= instr.base + {5'b0, 1'b1, 1'b0, pos, 3'b000};
+                if (go) begin
+                    ra_base <= is_vadd ? dst_a : src_a;
+                    sh_q    <= instr.shift;
+                    hi_q    <= embed_hi(instr.shift);
+                    lo_q    <= embed_lo(instr.shift);
+                end
+            end
+            S_E_POS: begin
+                tok_a <= tok_a + 14'd1;
+                pos_a <= pos_a + 14'd1;
+                tok_q <= sp_rdata;
+            end
+            S_E_CAP:
+                pos_q <= sp_rdata;
+            S_E_WR: begin
+                ea1     <= dst_a + {2'b00, i};
+                esum1   <= lane_sum;
+                sat_hi1 <= $signed(lane_sum) > $signed(hi_q);
+                sat_lo1 <= $signed(lane_sum) < $signed(lo_q);
+                tok_q   <= tok_q >> 8;
+                pos_q   <= pos_q >> 8;
+            end
+            S_STREAM:
+                a1 <= dst_a + {2'b00, i};
+            default: ;
+        endcase
+    end
 
     always_ff @(posedge clk)
         if (rst) done <= 1'b0;

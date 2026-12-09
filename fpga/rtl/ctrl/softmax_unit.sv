@@ -309,19 +309,22 @@ module softmax_unit
     always_ff @(posedge clk)
         if (rst)
             rcp_addr <= '0;
-        else if (state == S_RCP)
+        else if (state == S_RCP && n == 2'd1)
+            case (b)
+                5'd14:   rcp_addr <= 8'(total >> 6);
+                5'd15:   rcp_addr <= 8'(total >> 7);
+                5'd16:   rcp_addr <= 8'(total >> 8);
+                5'd17:   rcp_addr <= 8'(total >> 9);
+                default: rcp_addr <= 8'(total >> 10);  // b = 18
+            endcase
+
+    // b and r_q: no reset, each written at an earlier step than any read
+    // (step 2 is the table read)
+    always_ff @(posedge clk)
+        if (state == S_RCP)
             case (n)
-                2'd0: b <= flog2(total);
-                2'd1:
-                    case (b)
-                        5'd14:   rcp_addr <= 8'(total >> 6);
-                        5'd15:   rcp_addr <= 8'(total >> 7);
-                        5'd16:   rcp_addr <= 8'(total >> 8);
-                        5'd17:   rcp_addr <= 8'(total >> 9);
-                        default: rcp_addr <= 8'(total >> 10);  // b = 18
-                    endcase
-                2'd2: ;                         // table read
-                2'd3: r_q <= rcp_data;
+                2'd0:    b   <= flog2(total);
+                2'd3:    r_q <= rcp_data;
                 default: ;
             endcase
 
@@ -336,10 +339,13 @@ module softmax_unit
         end else begin
             wv    <= ov[10];
             wlast <= ov[10] && lst[10];
-            if (!vl[10])            wd <= 16'd0;
-            else if (t9 > 18'd32767) wd <= 16'h7FFF;
-            else                    wd <= t9[15:0];
         end
+
+    // Write data: no reset, read only while wv is set
+    always_ff @(posedge clk)
+        if (!vl[10])             wd <= 16'd0;
+        else if (t9 > 18'd32767) wd <= 16'h7FFF;
+        else                     wd <= t9[15:0];
 
     always_ff @(posedge clk)
         if (rst || go) begin

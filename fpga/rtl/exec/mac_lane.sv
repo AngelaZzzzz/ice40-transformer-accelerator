@@ -7,7 +7,10 @@
 //   en = 1, clr = 1: acc = a x b
 //   en = 1, clr = 0: acc = acc + a x b
 //   en = 0:          acc holds (clr is ignored)
-// rst clears acc to 0.
+// rst clears the en/clr pipeline, discarding the terms still in it, but not
+// acc: every sum starts with clr, which replaces acc, so a reset value of
+// acc would never reach a result. Without it, acc has one control signal
+// (en2) instead of an enable plus a set/reset.
 //
 // Latency: inputs applied before clock edge k appear in acc after edge
 // k + 3. A new a, b pair is accepted every cycle.
@@ -105,7 +108,6 @@ module mac_lane(input  logic               clk,
     assign sum = acc + prod;
 
     always_ff @(posedge clk)
-        if (rst)      acc <= '0;
-        else if (en2) acc <= clr2 ? $signed(prod) : $signed(sum);
+        if (en2) acc <= clr2 ? $signed(prod) : $signed(sum);
 
 endmodule
