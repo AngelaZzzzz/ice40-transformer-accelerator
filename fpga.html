@@ -50,6 +50,9 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/bootstrap/bootstrap-be19bfd299d201ad2a610e10f8bdce5d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
 <link href="site_libs/bootstrap/bootstrap-dark-c6b326e6aa96b0492673e4f3a0e0d1eb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link href="site_libs/bootstrap/bootstrap-be19bfd299d201ad2a610e10f8bdce5d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -83,7 +86,10 @@ ul.task-list li input[type="checkbox"] {
 <link rel="stylesheet" href="styles.css">
 <meta property="og:title" content="FPGA Design – iCE40 Transformer Accelerator">
 <meta property="og:description" content="The accelerator, its instruction set and the VGA text display on the iCE40UP5K">
+<meta property="og:image" content="https://AngelaZzzzz.github.io/ice40-transformer-accelerator/images/gpt_top_block_diagram.png">
 <meta property="og:site_name" content="iCE40 Transformer Accelerator">
+<meta property="og:image:height" content="1578">
+<meta property="og:image:width" content="2748">
 </head>
 
 <body class="nav-fixed quarto-light"><script id="quarto-html-before-body" type="application/javascript">
@@ -329,7 +335,6 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#memories" id="toc-memories" class="nav-link" data-scroll-target="#memories">Memories</a></li>
   <li><a href="#vga-text-display" id="toc-vga-text-display" class="nav-link" data-scroll-target="#vga-text-display">VGA text display</a></li>
   <li><a href="#timing-closure" id="toc-timing-closure" class="nav-link" data-scroll-target="#timing-closure">Timing closure</a></li>
-  <li><a href="#verification" id="toc-verification" class="nav-link" data-scroll-target="#verification">Verification</a></li>
   </ul>
 </nav>
     </div>
@@ -360,7 +365,17 @@ ul.task-list li input[type="checkbox"] {
 <section id="overview" class="level2">
 <h2 class="anchored" data-anchor-id="overview">Overview</h2>
 <p>The FPGA holds two independent subsystems: a transformer vector processor at 48 MHz, clocked by the iCE40’s internal oscillator, and a VGA text controller at 25.125 MHz, clocked by a PLL on the UPduino’s 12 MHz oscillator. An SPI slave and command decoder connect both to the MCU.</p>
-<!-- TODO: block diagram of gpt_top (fpga/rtl/gpt_top.sv) -->
+<div id="fig-gpt-top" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-gpt-top-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="images/gpt_top_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: Block diagram of gpt_top, with the instance name above each block and the module name in its tab. The dashed vertical line separates the 48 MHz core clock domain from the 25.125 MHz pixel clock domain. Click to enlarge."><img src="images/gpt_top_block_diagram.png" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-gpt-top-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Block diagram of <code>gpt_top</code>, with the instance name above each block and the module name in its tab. The dashed vertical line separates the 48 MHz core clock domain from the 25.125 MHz pixel clock domain. Click to enlarge.
+</figcaption>
+</figure>
+</div>
+<p>The command decoder turns the seven SPI commands into memory writes, a run pulse for the sequencer, and reads of the SPRAM and the score buffer. The sequencer sends each instruction to all five execution units with a one-cycle start pulse, and only the unit that owns the opcode acts on it. The units share the SPRAM, the vector registers, the score buffer and lane 0 without multiplexers: each unit drives its outputs to 0 while it is idle, and <code>gpt_top</code> ORs them together.</p>
 </section>
 <section id="the-model" class="level2">
 <h2 class="anchored" data-anchor-id="the-model">The model</h2>
@@ -478,17 +493,67 @@ ul.task-list li input[type="checkbox"] {
 <section id="matrix-vector-engine" class="level3">
 <h3 class="anchored" data-anchor-id="matrix-vector-engine">Matrix-vector engine</h3>
 <p>Eight lanes, each a sysDSP block, compute eight rows of a matrix-vector product at once. Every cycle the lanes share one 16-bit activation while each reads its own 8-bit weight from one 64-bit SPRAM word. Each lane accumulates in 32 bits; the longest sum, 256 terms, fits easily. A requantizer rounds, shifts and saturates the results back to 16 bits. The RMSNorm and softmax units borrow lane 0 for their multiplies.</p>
-<!-- TODO: requantizer details, lane-0 sharing -->
+<p>Each lane multiplies inside its sysDSP block, with the block’s input and product registers enabled, and accumulates in a 32-bit adder built from logic cells. A term reaches the accumulator three cycles after its operands enter the lane. The engine issues one column per cycle, so a matrix with R rows and C columns takes (R/8) × C cycles, plus 8 cycles between row groups and about 20 cycles to fill and drain the pipeline.</p>
+<p>When a row group finishes, its eight sums pass one per cycle through a single requantizer, during the 8-cycle pause before the next group starts. The requantizer has four stages:</p>
+<ol type="1">
+<li>register the sum and decode the rounding constant 2<sup>(s−1)</sup> from the shift s;</li>
+<li>add the rounding constant in 33 bits, so the add can’t overflow;</li>
+<li>shift right arithmetically by s;</li>
+<li>saturate to 16 bits, or to 8 bits for the keys and values that go into the cache.</li>
+</ol>
+<p>Results go to the vector registers, or to the score buffer for the output layer.</p>
+<p>RMSNorm and softmax each need one multiplier, and all eight DSP blocks belong to the lanes, so those two units borrow lane 0. While a unit asserts its request signal, lane 0 takes its operands and its enable and clear controls from that unit in place of the engine, and the unit reads the product from the lane’s accumulator three cycles later. The program never runs a matrix-vector product during a borrow.</p>
 </section>
 <section id="element-wise-unit-vecop-and-kv-store" class="level3">
 <h3 class="anchored" data-anchor-id="element-wise-unit-vecop-and-kv-store">Element-wise unit (vecop) and KV store</h3>
-<!-- TODO: EMBED, VADD, VMUL, VRELU; how kv_store writes K and V rows
-into the SPRAM cache -->
+<p>The element-wise unit runs the three instructions that work on one element at a time.</p>
+<ul>
+<li><strong>EMBED</strong> adds the letter embedding and the position embedding. For each of the 8 SPRAM words of a 64-element embedding, it reads the letter word and the position word, then adds the two bytes in each lane, shifts the sum left to the activation scale, saturates it to 16 bits and writes it, one lane per cycle. Each word takes 11 cycles.</li>
+<li><strong>VADD</strong> adds one vector into another with saturation. The program uses it for the two residual connections in each layer.</li>
+<li><strong>VRELU</strong> replaces negative elements with 0.</li>
+</ul>
+<p>VADD and VRELU read one element per cycle and write it three cycles later, so a C-element vector takes about C + 4 cycles. VMUL is defined in the instruction set, but the program doesn’t use it and the device has no LUTs to spare, so the unit finishes a VMUL without writing anything.</p>
+<p>Attention needs the keys and values of every earlier letter. The processor doesn’t recompute them: after each letter, the KV store copies the low byte of that letter’s 64 key elements and 64 value elements from the vector registers into a cache in SPRAM, in the same layout as a weight matrix. The attention scores and the weighted sum of the values are then ordinary matrix-vector products against the cache.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th></th>
+<th>Matrix the cache holds, per head</th>
+<th>Writes per KVSTORE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Keys</td>
+<td>16 positions × 16 channels</td>
+<td>64 single-byte writes</td>
+</tr>
+<tr class="even">
+<td>Values</td>
+<td>16 channels × 16 positions</td>
+<td>8 full-word writes</td>
+</tr>
+</tbody>
+</table>
+<p>A new key is one row of its matrix, spread over 16 words, so the unit writes one byte at a time with a byte mask that leaves the other positions untouched. A new value is one column, which is 8 channels per word, so the unit collects 8 bytes and writes the whole word. Either form takes about 66 cycles.</p>
 </section>
 <section id="rmsnorm-and-softmax" class="level3">
 <h3 class="anchored" data-anchor-id="rmsnorm-and-softmax">RMSNorm and softmax</h3>
 <p>Both are fixed-point and bit-exact with the integer reference model. They use 256-entry lookup tables with power-of-two scaling in place of square roots, exponentials and division. Against floating point, this costs only 0.002 nats of validation loss.</p>
-<!-- TODO: steps of each unit, cycle counts -->
+<p>RMSNorm reads its input vector twice and takes about 2C + 16 cycles, 144 for the 64-element vectors in the program:</p>
+<ol type="1">
+<li><strong>Sum:</strong> square each element on lane 0, after a right shift that keeps the sum within 32 bits, and accumulate.</li>
+<li><strong>Normalize:</strong> divide the sum by 64 for the mean square, find its leading one, and use the parity of that bit position and the 7 bits below it to look up the reciprocal square root (5 cycles).</li>
+<li><strong>Output:</strong> multiply each element by the table value on lane 0, shift right with rounding, saturate and write.</li>
+</ol>
+<p>Softmax works in place on the 16 attention scores of one head. It reads them three times and stores none of them, in about 3C + 20 cycles, 68 for C = 16:</p>
+<ol type="1">
+<li><strong>Maximum:</strong> find the largest score among the positions up to the current letter.</li>
+<li><strong>Exponentials:</strong> look up exp of each score’s distance below the maximum and add the results. The table holds 32767 · e<sup>−j/16</sup>.</li>
+<li><strong>Reciprocal:</strong> find the leading one of the sum and use the 8 bits below it to look up the reciprocal (4 cycles).</li>
+<li><strong>Output:</strong> look up each exponential again, multiply it by the reciprocal on lane 0, round, clamp and write. Positions after the current letter get 0.</li>
+</ol>
+<p>In both units a pipeline stage holds one small step, such as a compare, a table read or part of a shift, so that each fits in the 20.8 ns clock period.</p>
 </section>
 </section>
 <section id="memories" class="level2">
@@ -554,24 +619,6 @@ into the SPRAM cache -->
 <h2 class="anchored" data-anchor-id="timing-closure">Timing closure</h2>
 <p>The matrix-vector datapath first reached 44.5 MHz. After we pipelined the requantizer and duplicated a high-fanout enable signal, it met 48 MHz with no setup or hold violations (about 0.04 ns of slack).</p>
 <!-- TODO: timing of the complete design from the Radiant report -->
-</section>
-<section id="verification" class="level2">
-<h2 class="anchored" data-anchor-id="verification">Verification</h2>
-<!-- TODO: testbench approach (self-checking, bit-exact against the Python
-model) and a table of testbenches -->
-<div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Note</span>To do
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>gpt_top block diagram, vecop and KV store, RMSNorm and softmax details, complete-design timing and the verification section.</p>
-</div>
-</div>
 
 
 </section>
@@ -1011,6 +1058,38 @@ model) and a table of testbenches -->
     </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 

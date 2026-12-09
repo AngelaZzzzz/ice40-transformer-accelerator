@@ -372,7 +372,7 @@ Figure&nbsp;1: System block diagram. The STM32L432KC reads the PS/2 keyboard and
 </figcaption>
 </figure>
 </div>
-<p>A typed letter goes from the keyboard to the MCU, which sends a RUN command over SPI. The FPGA’s sequencer steps through the model program on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples the next letter, and writes it to the text buffer with WRITE_CHAR. The VGA text controller draws the buffer on the monitor.</p>
+<p>A typed letter goes from the keyboard to the MCU, which sends a RUN command over SPI. The FPGA’s sequencer steps through the model program on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples the next letter, and writes it to the text buffer with WRITE_CHAR. The VGA text controller draws the buffer on the monitor. The instruction set, SPI commands and pin assignments are defined in the <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md">interface specification</a>.</p>
 <!-- TODO: expand the data flow description if needed -->
 </section>
 <section id="schematics" class="level2">
@@ -387,7 +387,7 @@ Figure&nbsp;2: Wiring schematic. The PS/2 socket connects to the Nucleo-L432KC (
 </figcaption>
 </figure>
 </div>
-<p>The 270 Ω series resistors and the monitor’s 75 Ω input termination form a divider that brings the 3.3 V FPGA outputs down to about 0.7 V, the full-scale level of an analog VGA color input. Pin assignments are listed in sections 7 and 8 of <code>docs/interface_spec.md</code>.</p>
+<p>The 270 Ω series resistors and the monitor’s 75 Ω input termination form a divider that brings the 3.3 V FPGA outputs down to about 0.7 V, the full-scale level of an analog VGA color input. Pin assignments are listed in sections 7 and 8 of the <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md">interface specification</a>.</p>
 </section>
 <section id="division-of-work" class="level2">
 <h2 class="anchored" data-anchor-id="division-of-work">Division of work</h2>
