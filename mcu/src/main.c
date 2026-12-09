@@ -33,6 +33,19 @@ static void put_letters(const char *letters, int n, int generated) {
     }
 }
 
+// The latest sampling step on header row 2 (display_info); unchanged when
+// the last Enter or Space sampled nothing
+static void show_last_step(void) {
+    float prob[27];
+    char line[SAMPLE_LINE_SIZE];
+    int token = generate_last_step(prob);
+
+    if (token >= 0) {
+        sample_format(line, prob, (uint8_t) token);
+        display_info(line);
+    }
+}
+
 static int load_model(void) {
     uint32_t start = timing_cycles();
 
@@ -60,7 +73,7 @@ static void report_timing(uint32_t word_us, int typed, int generated) {
     generate_timing(&timing);
     if (timing.runs > 0) {
         mean_tenths = 10 * timing.total_us / timing.runs;
-    }
+    }                                                  
     printf("compute per letter: %lu runs, min %lu us, mean %lu.%lu us, "
            "max %lu us\n", (unsigned long) timing.runs,
            (unsigned long) timing.min_us,
@@ -79,9 +92,11 @@ static void report_timing(uint32_t word_us, int typed, int generated) {
 // row above (display_reopen), whose letters and colors then become the
 // word. Space generates one letter from the word and appends it in green,
 // or, if the model ends the word, moves to a new line as Enter does; on a
-// line that already has 15 letters it does nothing. Each line holds one
-// word, so the cursor line is always the last one with text and the line
-// after it is blank.
+// line that already has 15 letters it does nothing. After Enter or Space,
+// header row 2 shows the last sampling step: for Enter usually the end of
+// the word, for Space its one letter. Each line holds one word, so the
+// cursor line is always the last one with text and the line after it is
+// blank.
 static void app(void) {
     char word[GENERATE_MAX_LETTERS + 1];
     uint8_t generated[GENERATE_MAX_LETTERS];
@@ -137,6 +152,7 @@ static void app(void) {
                     word[length] = '\0';
                     display_putc(letter, 1);
                 }
+                show_last_step();
             }
         } else if (key == '\n') {
 #ifdef TIMING_REPORT
@@ -151,6 +167,7 @@ static void app(void) {
 #ifdef TIMING_REPORT
             report_timing(timing_elapsed_us(start), length, count);
 #endif
+            show_last_step();
             display_newline();
             length = 0;
             word[0] = '\0';

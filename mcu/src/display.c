@@ -2,8 +2,9 @@
 // VGA text display control through the FPGA text buffer
 //
 // Interface spec sections 8 and 9. The screen is 40 x 15 cells; a cell
-// byte is {color, char[6:0]} with color 1 = generated (green). Rows 0 and
-// 1 are the header, the title and the instructions; rows 2 to 14 hold the
+// byte is {color, char[6:0]} with color 1 = generated (green). Rows 0 to
+// 2 are the header: the title, the instructions, and the sampling line
+// (display_info, blank until the first sample); rows 3 to 14 hold the
 // typed and generated text. The hardware scroll register stays at 0 so the
 // header never moves: once the cursor is on the last row, a new line
 // shifts an MCU-side copy of the text rows up by one and rewrites them in
@@ -20,10 +21,11 @@
 
 #define COLS 40
 #define ROWS 15
-#define HEADER_ROWS 2
+#define HEADER_ROWS 3
 #define TEXT_ROWS (ROWS - HEADER_ROWS)
 #define TITLE_ROW 0
 #define USAGE_ROW 1
+#define INFO_ROW 2
 #define BLANK ((uint8_t) ' ')
 #define GENERATED 0x80u
 
@@ -62,9 +64,14 @@ void display_init(void) {
     memset(text, BLANK, sizeof text);
     write_header(TITLE_ROW, title);
     write_header(USAGE_ROW, usage);
+    write_header(INFO_ROW, "");
     write_text_rows();
     row = 0;
     col = 0;
+}
+
+void display_info(const char *line) {
+    write_header(INFO_ROW, line);
 }
 
 void display_putc(char c, int generated) {

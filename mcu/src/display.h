@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 void display_init(void);
+void display_info(const char *line);
 void display_putc(char c, int generated);
 void display_backspace(void);
 void display_newline(void);

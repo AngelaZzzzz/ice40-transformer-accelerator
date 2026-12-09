@@ -14,6 +14,10 @@
 // whole prefix each time (about 0.36 ms per letter) rather than reuse the
 // KV cache, and refuses a prefix that already has 15 letters.
 //
+// generate_last_step returns the token sampled last in the latest call,
+// with the probabilities it was sampled from, or -1 if that call sampled
+// nothing.
+//
 // generate_timing reports the FPGA compute time of each run in the last
 // call: from the end of the RUN frame to DONE, which leaves out about 1 us
 // between the run pulse and chip select rising.
@@ -28,6 +32,8 @@
 #define DONE_TIMEOUT_US 5000
 
 static generate_timing_t last_timing;
+static float step_prob[N_SCORES];
+static int step_token = -1;
 
 static int run_token(uint8_t token, uint8_t pos) {
     fpga_run(token, pos);
@@ -48,6 +54,20 @@ static int run_token(uint8_t token, uint8_t pos) {
 
 void generate_timing(generate_timing_t *timing) {
     *timing = last_timing;
+}
+
+int generate_last_step(float prob[27]) {
+    for (int i = 0; i < N_SCORES; i++) {
+        prob[i] = step_prob[i];
+    }
+    return step_token;
+}
+
+static uint8_t sample_step(const int16_t scores[N_SCORES]) {
+    uint8_t token = sample_next(scores, step_prob);
+
+    step_token = token;
+    return token;
 }
 
 // Length of a valid prefix, or GENERATE_INVALID
@@ -84,6 +104,7 @@ int generate_one(const char *prefix) {
     int status;
 
     last_timing = (generate_timing_t) {0};
+    step_token = -1;
     length = prefix_length(prefix);
     if (length < 0 || length == GENERATE_MAX_LETTERS) {
         return GENERATE_INVALID;
@@ -93,7 +114,7 @@ int generate_one(const char *prefix) {
         return status;
     }
     fpga_read_scores(scores);
-    return sample_next(scores);
+    return sample_step(scores);
 }
 
 int generate(const char *prefix, char *out, int max_out) {
@@ -103,6 +124,7 @@ int generate(const char *prefix, char *out, int max_out) {
     int count = 0;
 
     last_timing = (generate_timing_t) {0};
+    step_token = -1;
     if (max_out < 1) {
         return GENERATE_INVALID;
     }
@@ -117,7 +139,7 @@ int generate(const char *prefix, char *out, int max_out) {
 
     while (length < GENERATE_MAX_LETTERS && count < max_out - 1) {
         fpga_read_scores(scores);
-        uint8_t token = sample_next(scores);
+        uint8_t token = sample_step(scores);
         if (token == BOS) {
             break;
         }

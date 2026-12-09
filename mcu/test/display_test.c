@@ -9,7 +9,8 @@
 // describe (auto-increment cell index, scroll 0 to 14). The screen is
 // rebuilt from them the way text_renderer shows it and compared with the
 // expected layout (interface spec section 9): the title on row 0, the
-// instructions on row 1, and on rows 2 to 14 the 13 visible lines of a
+// instructions on row 1, the sampling line on row 2, and on rows 3 to
+// 14 the 12 visible lines of a
 // simple terminal model, each cell's character and color (white or
 // green). The scroll register must stay 0. The model keeps every line
 // and the index of the first visible one, so a line that scrolled off
@@ -23,7 +24,7 @@
 
 #define COLS 40
 #define ROWS 15
-#define HEADER_ROWS 2
+#define HEADER_ROWS 3
 #define MAX_WORD 15
 #define TEXT_ROWS (ROWS - HEADER_ROWS)
 #define CELLS 1024
@@ -63,6 +64,7 @@ void fpga_scroll(uint8_t offset) {
 
 static const char title[] = "iCE40 Transformer by A. Zheng & Z. Wood";
 static const char usage[] = "Enter=name, Space=letter, Bksp=delete";
+static char info[COLS + 1];    // expected sampling line, row 2
 
 static char line_ch[MAX_LINES][COLS];
 static char line_gen[MAX_LINES][COLS];
@@ -219,7 +221,8 @@ static void check_screen(const char *what) {
     }
     for (int c = 0; c < COLS; c++) {
         if (!check_cell(what, 0, c, header_char(title, c), 0) ||
-            !check_cell(what, 1, c, header_char(usage, c), 0)) {
+            !check_cell(what, 1, c, header_char(usage, c), 0) ||
+            !check_cell(what, 2, c, header_char(info, c), 0)) {
             return;
         }
     }
@@ -252,6 +255,15 @@ int main(void) {
     display_init();
     model_reset();
     check_screen("init");
+
+    // Sampling line on row 2: written in place, clipped to 40 columns
+    display_info("l 26% | l 26 i 26 e 12 a 08 y 07");
+    snprintf(info, sizeof info, "%s", "l 26% | l 26 i 26 e 12 a 08 y 07");
+    check_screen("sampling line");
+    display_info("0123456789012345678901234567890123456789overflow");
+    snprintf(info, sizeof info, "%s",
+             "0123456789012345678901234567890123456789");
+    check_screen("long sampling line");
 
     // Typing and backspace
     puts_both("emx", 0);
