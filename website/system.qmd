@@ -5,48 +5,26 @@ subtitle: "How the system fits together, and the new hardware it uses"
 
 ## System block diagram
 
-![System block diagram. The STM32L432KC reads the PS/2 keyboard and
-drives the iCE40UP5K over SPI. Inside the FPGA, the transformer vector
-processor runs at 48 MHz from the internal oscillator, and the VGA text
-controller runs at 25.125 MHz from a PLL on the 12 MHz board
-oscillator. Click to enlarge.](images/system_block_diagram.png){#fig-system}
+![System block diagram. Click to
+enlarge.](images/system_block_diagram.png){#fig-system}
 
-A typed letter goes from the keyboard to the MCU, which sends a RUN
-command over SPI. The FPGA's sequencer steps through the model program
-on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and
-raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples
-the next letter, and writes it to the text buffer with WRITE_CHAR. The
-VGA text controller draws the buffer on the monitor. The instruction
-set, SPI commands and pin assignments are defined in the
-[interface specification](https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md).
-
-<!-- TODO: expand the data flow description if needed -->
+A typed letter goes from the keyboard to the MCU, which sends it to the
+FPGA over SPI. The FPGA runs the model program for that letter and
+raises DONE. The MCU reads back the 27 scores, samples the next letter
+and writes it to the FPGA's text buffer, which the VGA text controller
+draws on the monitor.
 
 ## Schematics
 
-![Wiring schematic. The PS/2 socket connects to the Nucleo-L432KC
-(clock on PA8, data on PB1, 4.7 kΩ pull-ups to 5 V). The Nucleo is the
-SPI master to the UPduino (SCK, MOSI, MISO, CS_N) and the UPduino
-signals DONE back. The UPduino drives the VGA HD15 connector: HSYNC and
-VSYNC directly, red, green and blue through 270 Ω resistors. Click to
+![Wiring schematic. Click to
 enlarge.](images/system_schematic.png){#fig-schematic}
 
-The 270 Ω series resistors and the monitor's 75 Ω input termination
-form a divider that brings the 3.3 V FPGA outputs down to about 0.7 V,
-the full-scale level of an analog VGA color input. Pin assignments are
-listed in sections 7 and 8 of the
+The PS/2 clock and data lines are pulled up to 5 V through 4.7 kΩ. The
+270 Ω series resistors on red, green and blue form a divider with the
+monitor's 75 Ω input termination, which brings the 3.3 V FPGA outputs
+down to about 0.7 V, the full-scale level of an analog VGA input. Pin
+assignments are listed in sections 7 and 8 of the
 [interface specification](https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md).
-
-## Division of work
-
-Inference is a long sequence of multiply-accumulates, and its speed
-depends on how fast weights reach the multipliers. The single-issue
-Cortex-M4 spends several instructions per operation loading, unpacking
-and multiplying each weight, while the FPGA reads the full 64-bit width
-of its SPRAM every cycle and feeds eight multipliers at once. The FPGA
-therefore runs the model, and the MCU handles everything around it: the
-keyboard, loading the model, sampling each letter and managing the
-text on the screen.
 
 ## New hardware
 
@@ -56,38 +34,28 @@ The FPGA generates 640 × 480 VGA at 60 Hz from a 25.125 MHz pixel
 clock. The screen is a 40 × 15 grid of characters, each an 8 × 16 glyph
 drawn at twice its size. Each cell stores a 7-bit character and one
 color bit, so typed letters appear in white and generated letters in
-green. The red, green and blue outputs each go through a 270 Ω resistor
-into the monitor's 75 Ω input, which brings 3.3 V down to the 0.7 V
-full-scale level of an analog VGA input.
-
-<!-- TODO: more on VGA timing and the text controller if needed -->
+green.
 
 ### PS/2 keyboard
 
-A native PS/2 keyboard (not USB with an adapter) connects through a
-mini-DIN-6 breakout. The keyboard drives a clock and a data line, each
-pulled up to 5 V through 4.7 kΩ. The MCU takes an interrupt on every
-falling edge of the clock, reads one data bit, and decodes the 11-bit
-frames into scan codes and then into keys.
-
-<!-- TODO: PS/2 frame format and scan codes, if needed -->
+A native PS/2 keyboard connects through a mini-DIN-6 breakout. The
+keyboard drives a clock and a data line. The MCU takes an interrupt on
+every falling edge of the clock, reads one data bit, and decodes the
+11-bit frames into scan codes and then into keys.
 
 ### iCE40UP5K resources beyond the labs
 
 - **sysDSP:** each of the 8 DSP blocks is the multiply-accumulator for
   one lane of the matrix-vector engine.
 - **SPRAM:** the four 256 Kb blocks (128 KB) hold the weights and the
-  attention cache. The bitstream cannot initialize SPRAM, so the MCU
-  writes the weights over SPI at power-up.
+  attention cache.
 - **EBR:** the block RAMs hold the vector registers, the program, the
-  exponential, reciprocal and reciprocal-square-root lookup tables, the
-  score buffer, the font and the character grid.
+  lookup tables, the score buffer, the font and the text buffer.
 - **PLL:** the pixel clock comes from a PLL driven by the UPduino's
-  12 MHz oscillator; the processor runs at 48 MHz from the internal
-  oscillator.
+  12 MHz oscillator.
 
 ### STM32L432KC resources beyond the labs
 
-- **RNG:** the hardware random number generator supplies true
-  randomness for sampling, so pressing Enter repeatedly with the same
-  prefix produces different words.
+- **RNG:** the hardware random number generator supplies the randomness
+  for sampling, so pressing Enter repeatedly with the same prefix
+  produces different words.

@@ -1,6 +1,6 @@
 ---
 title: "References"
-subtitle: "Team bios and references"
+subtitle: "Team bios, acknowledgements, hours and references"
 ---
 
 ## Team
@@ -37,6 +37,21 @@ Harvey Mudd Sustainability and Network Design (SAND) Lab, headed by
 Arthi Padmanabhan.
 :::
 :::
+
+## Acknowledgements
+
+We thank Prof. Spencer and Prof. Brake for informative check-offs and
+for fun, engaging lectures. We thank our peers, with whom we pulled
+all-nighters in the lab, for making this experience unique. And we
+thank our friends and family for supporting us.
+
+## Hours spent
+
+| Team member | Hours |
+|---|---:|
+| Angela Zheng | about 34 |
+| Zachary Wood | about 36 |
+| **Total** | **about 70** |
 
 ## References
 
