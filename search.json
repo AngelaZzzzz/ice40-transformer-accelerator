@@ -4,28 +4,21 @@
     "href": "team.html",
     "title": "References",
     "section": "",
-    "text": "A. Karpathy, “microgpt,” GitHub Gist, 2026. https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95 (the model and training loop we adapted)\nA. Karpathy, “names.txt,” makemore. https://github.com/karpathy/makemore/blob/master/names.txt (training data)\nJ. Kaplan et al., “Scaling Laws for Neural Language Models,” arXiv:2001.08361, 2020, Table 1 (parameter and compute counts). https://arxiv.org/abs/2001.08361\nfguzman82, “gateGPT,” GitHub. https://github.com/fguzman82/gateGPT (microgpt in Verilog on a Virtex-5, our point of comparison)\nLattice Semiconductor, iCE40 UltraPlus Family Data Sheet, FPGA-DS-02008. https://www.latticesemi.com/Products/FPGAandCPLD/iCE40UltraPlus\nSTMicroelectronics, STM32L432KC Datasheet, DS11451. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html\nSTMicroelectronics, RM0394 Reference Manual: STM32L41xxx/42xxx/43xxx/44xxx/45xxx/46xxx. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html#documentation\n“VGA Signal 640 x 480 @ 60 Hz Industry standard timing,” TinyVGA. http://tinyvga.com/vga-timing/640x480@60Hz\nviznut, “unscii” (public-domain bitmap font). http://viznut.fi/unscii/"
-  },
-  {
-    "objectID": "team.html#references",
-    "href": "team.html#references",
-    "title": "References",
-    "section": "",
-    "text": "A. Karpathy, “microgpt,” GitHub Gist, 2026. https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95 (the model and training loop we adapted)\nA. Karpathy, “names.txt,” makemore. https://github.com/karpathy/makemore/blob/master/names.txt (training data)\nJ. Kaplan et al., “Scaling Laws for Neural Language Models,” arXiv:2001.08361, 2020, Table 1 (parameter and compute counts). https://arxiv.org/abs/2001.08361\nfguzman82, “gateGPT,” GitHub. https://github.com/fguzman82/gateGPT (microgpt in Verilog on a Virtex-5, our point of comparison)\nLattice Semiconductor, iCE40 UltraPlus Family Data Sheet, FPGA-DS-02008. https://www.latticesemi.com/Products/FPGAandCPLD/iCE40UltraPlus\nSTMicroelectronics, STM32L432KC Datasheet, DS11451. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html\nSTMicroelectronics, RM0394 Reference Manual: STM32L41xxx/42xxx/43xxx/44xxx/45xxx/46xxx. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html#documentation\n“VGA Signal 640 x 480 @ 60 Hz Industry standard timing,” TinyVGA. http://tinyvga.com/vga-timing/640x480@60Hz\nviznut, “unscii” (public-domain bitmap font). http://viznut.fi/unscii/"
-  },
-  {
-    "objectID": "team.html#acknowledgements",
-    "href": "team.html#acknowledgements",
-    "title": "References",
-    "section": "Acknowledgements",
-    "text": "Acknowledgements"
+    "text": "I’m a junior Electrical Engineering major at Harvey Mudd College. I’m happiest working where hardware meets software: writing RTL, bringing up boards, and chasing down bugs on an oscilloscope. I’ve built a multicycle RISC-V processor, a sensor-laden ocean robot, and two high-power rockets (I’m L2 certified). Outside of the lab, I spend my time with my dog Charlie, my hens Becky and Becca, and my 42 (still unnamed) quails.\n\n\n\n\n\n\nZachary Wood is a junior computer science major at Harvey Mudd College. Their academic and career interests include computer engineering, particularly FPGA and digital circuit design and verification; computer architecture for CPUs and GPUs; and analog circuit design for sensors and mixed-signal ASICs. They are a member of the Harvey Mudd Analog Circuit Engineering (ACE) Lab, headed by Matthew Spencer, and the Harvey Mudd Sustainability and Network Design (SAND) Lab, headed by Arthi Padmanabhan."
   },
   {
     "objectID": "team.html#team",
     "href": "team.html#team",
     "title": "References",
-    "section": "Team",
-    "text": "Team\n\nAngela Zheng\n\n\n\nZachary Wood\n\n\n\n\n\n\n\nNoteTo do\n\n\n\nPS/2 protocol reference, acknowledgements and bios."
+    "section": "",
+    "text": "I’m a junior Electrical Engineering major at Harvey Mudd College. I’m happiest working where hardware meets software: writing RTL, bringing up boards, and chasing down bugs on an oscilloscope. I’ve built a multicycle RISC-V processor, a sensor-laden ocean robot, and two high-power rockets (I’m L2 certified). Outside of the lab, I spend my time with my dog Charlie, my hens Becky and Becca, and my 42 (still unnamed) quails.\n\n\n\n\n\n\nZachary Wood is a junior computer science major at Harvey Mudd College. Their academic and career interests include computer engineering, particularly FPGA and digital circuit design and verification; computer architecture for CPUs and GPUs; and analog circuit design for sensors and mixed-signal ASICs. They are a member of the Harvey Mudd Analog Circuit Engineering (ACE) Lab, headed by Matthew Spencer, and the Harvey Mudd Sustainability and Network Design (SAND) Lab, headed by Arthi Padmanabhan."
+  },
+  {
+    "objectID": "team.html#references",
+    "href": "team.html#references",
+    "title": "References",
+    "section": "References",
+    "text": "References\n\nA. Karpathy, “microgpt,” GitHub Gist, 2026. https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95 (the model and training loop we adapted)\nA. Karpathy, “names.txt,” makemore. https://github.com/karpathy/makemore/blob/master/names.txt (training data)\nJ. Kaplan et al., “Scaling Laws for Neural Language Models,” arXiv:2001.08361, 2020, Table 1 (parameter and compute counts). https://arxiv.org/abs/2001.08361\nfguzman82, “gateGPT,” GitHub. https://github.com/fguzman82/gateGPT (microgpt in Verilog on a Virtex-5, our point of comparison)\nLattice Semiconductor, iCE40 UltraPlus Family Data Sheet, FPGA-DS-02008. https://www.latticesemi.com/Products/FPGAandCPLD/iCE40UltraPlus\nSTMicroelectronics, STM32L432KC Datasheet, DS11451. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html\nSTMicroelectronics, RM0394 Reference Manual: STM32L41xxx/42xxx/43xxx/44xxx/45xxx/46xxx. https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html#documentation\n“VGA Signal 640 x 480 @ 60 Hz Industry standard timing,” TinyVGA. http://tinyvga.com/vga-timing/640x480@60Hz\nviznut, “unscii” (public-domain bitmap font). http://viznut.fi/unscii/"
   },
   {
     "objectID": "results.html#correctness",
@@ -95,7 +88,14 @@
     "href": "index.html#explore-the-report",
     "title": "iCE40 Transformer Accelerator",
     "section": "Explore the report",
-    "text": "Explore the report\n\n  \n    \n    Block Diagram & Schematics\n    How the MCU, FPGA, keyboard and monitor\n      connect\n  \n  \n    \n    New Hardware\n    VGA, PS/2, sysDSP, SPRAM, PLL and the\n      RNG\n  \n  \n    \n    FPGA Design\n    The vector processor, its instruction set\n      and the VGA display\n  \n  \n    \n    MCU Design\n    Model loading, keyboard, sampling and the\n      screen\n  \n  \n    \n    Results\n    Correctness, speed, resources and sample\n      names\n  \n  \n    \n    BOM (Bill of Materials)\n    Parts beyond the E155 kit, with\n      costs\n  \n  \n    \n    Source Code\n    Commented SystemVerilog, C and Python, with\n      a README\n  \n  \n    \n    References\n    Sources, acknowledgements and team\n      bios\n  \n  \n    \n    Guides\n    Techniques future E155 students can\n      reuse"
+    "text": "Explore the report\n\n  \n    \n    Block Diagram & Schematics\n    How the MCU, FPGA, keyboard and monitor\n      connect\n  \n  \n    \n    New Hardware\n    VGA, PS/2, sysDSP, SPRAM, PLL and the\n      RNG\n  \n  \n    \n    FPGA Design\n    The vector processor, its instruction set\n      and the VGA display\n  \n  \n    \n    MCU Design\n    Model loading, keyboard, sampling and the\n      screen\n  \n  \n    \n    Results\n    Correctness, speed, resources and sample\n      names\n  \n  \n    \n    BOM (Bill of Materials)\n    Parts beyond the E155 kit, with\n      costs\n  \n  \n    \n    Source Code\n    Commented SystemVerilog, C and Python, with\n      a README\n  \n  \n    \n    References\n    Team bios and sources"
+  },
+  {
+    "objectID": "bom.html",
+    "href": "bom.html",
+    "title": "BOM (Bill of Materials)",
+    "section": "",
+    "text": "Parts beyond the standard E155 kit (UPduino iCE40UP5K board, Nucleo-L432KC, breadboard, resistors and wires).\n\n\n\n\n\n\n\n\nItem\nPart number\nTotal\n\n\n\n\nVGA monitor and cable\nTBD\nStockroom\n\n\nHD15 female solder-cup connector (if the stockroom has none)\nNorcomp 180-M15-203L001\n$7.50\n\n\nPS/2 female breakout, breadboard-compatible\nmDIN6-F-BO-V2A (connector soldered)\n$7.88\n\n\nPS/2 keyboard (native PS/2, not USB with an adapter)\nMC-689PS2\n$14.20\n\n\nTotal\n\n$29.58\n\n\n\n\n\n\n Back to top"
   },
   {
     "objectID": "fpga.html",
@@ -123,7 +123,7 @@
     "href": "fpga.html#instruction-set",
     "title": "FPGA Design",
     "section": "Instruction set",
-    "text": "Instruction set\nA sequencer fetches coarse-grained vector instructions from a 256 × 48-bit program memory and dispatches each one to an execution unit, which pulses done when it finishes. The program for one letter is 54 instructions.\n\n\n\nOpcode\nInstruction\nUnit\n\n\n\n\n0\nHALT\nsequencer\n\n\n1\nEMBED\nvecop\n\n\n2\nMATVEC\nmatrix-vector engine\n\n\n3\nKVSTORE\nkv_store\n\n\n4\nVADD\nvecop\n\n\n5\nVMUL\nvecop\n\n\n6\nVRELU\nvecop\n\n\n7\nRMSNORM\nrmsnorm_unit\n\n\n8\nSOFTMAX\nsoftmax_unit\n\n\n\nEach instruction holds a 4-bit opcode, 7-bit source and destination vector-register addresses (in units of 8 words), a 14-bit SPRAM row, row and column counts, a 4-bit requantization shift and 2 flag bits. When the MCU sends a letter, the program passes once through every layer, caches that letter’s attention keys and values, writes the 27 output scores to the score buffer and raises DONE. The full encoding is in section 3 of docs/interface_spec.md."
+    "text": "Instruction set\nA sequencer fetches coarse-grained vector instructions from a 256 × 48-bit program memory and dispatches each one to an execution unit, which pulses done when it finishes. The program for one letter is 54 instructions.\n\n\n\nOpcode\nInstruction\nUnit\n\n\n\n\n0\nHALT\nsequencer\n\n\n1\nEMBED\nvecop\n\n\n2\nMATVEC\nmatrix-vector engine\n\n\n3\nKVSTORE\nkv_store\n\n\n4\nVADD\nvecop\n\n\n5\nVMUL\nvecop (a no-op: unused by the program)\n\n\n6\nVRELU\nvecop\n\n\n7\nRMSNORM\nrmsnorm_unit\n\n\n8\nSOFTMAX\nsoftmax_unit\n\n\n\nEach instruction holds a 4-bit opcode, 7-bit source and destination vector-register addresses (in units of 8 words), a 14-bit SPRAM row, row and column counts, a 4-bit requantization shift and 2 flag bits. When the MCU sends a letter, the program passes once through every layer, caches that letter’s attention keys and values, writes the 27 output scores to the score buffer and raises DONE. The full encoding is in section 3 of docs/interface_spec.md."
   },
   {
     "objectID": "fpga.html#execution-units",
@@ -159,34 +159,6 @@
     "title": "FPGA Design",
     "section": "Verification",
     "text": "Verification\n\n\n\n\n\n\n\nNoteTo do\n\n\n\ngpt_top block diagram, vecop and KV store, RMSNorm and softmax details, complete-design timing and the verification section."
-  },
-  {
-    "objectID": "bom.html",
-    "href": "bom.html",
-    "title": "BOM (Bill of Materials)",
-    "section": "",
-    "text": "Parts beyond the standard E155 kit (UPduino iCE40UP5K board, Nucleo-L432KC, breadboard, resistors and wires).\n\n\n\n\n\n\n\n\nItem\nPart number\nTotal\n\n\n\n\nVGA monitor and cable\nTBD\nStockroom\n\n\nHD15 female solder-cup connector (if the stockroom has none)\nNorcomp 180-M15-203L001\n$7.50\n\n\nPS/2 female breakout, breadboard-compatible\nmDIN6-F-BO-V2A (connector soldered)\n$7.88\n\n\nPS/2 keyboard (native PS/2, not USB with an adapter)\nMC-689PS2\n$14.20\n\n\nTotal\n\n$29.58\n\n\n\n\n\n\n Back to top"
-  },
-  {
-    "objectID": "guides.html#using-the-ice40up5k-spram-and-dsp-blocks",
-    "href": "guides.html#using-the-ice40up5k-spram-and-dsp-blocks",
-    "title": "Guides for Future Students",
-    "section": "Using the iCE40UP5K SPRAM and DSP blocks",
-    "text": "Using the iCE40UP5K SPRAM and DSP blocks"
-  },
-  {
-    "objectID": "guides.html#simulating-lattice-primitives-in-icarus-verilog",
-    "href": "guides.html#simulating-lattice-primitives-in-icarus-verilog",
-    "title": "Guides for Future Students",
-    "section": "Simulating Lattice primitives in Icarus Verilog",
-    "text": "Simulating Lattice primitives in Icarus Verilog"
-  },
-  {
-    "objectID": "guides.html#running-radiant-builds-from-a-tcl-script",
-    "href": "guides.html#running-radiant-builds-from-a-tcl-script",
-    "title": "Guides for Future Students",
-    "section": "Running Radiant builds from a Tcl script",
-    "text": "Running Radiant builds from a Tcl script\n\n\n\n\n\n\n\nNoteTo do\n\n\n\nAll guides above."
   },
   {
     "objectID": "mcu.html",
