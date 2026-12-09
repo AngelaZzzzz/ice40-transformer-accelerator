@@ -4,7 +4,7 @@
 
 - Core clock `clk`: HSOSC at 48 MHz (CLKHF_DIV "0b00"). Nothing may depend on the exact frequency; the fallback is 24 MHz.
 - Pixel clock `pix_clk`: PLL from the UPduino's 12 MHz oscillator (`clk_12m`, P20 through the OSC jumper R16) at 25.125 MHz (section 8). Only VGA logic and the text buffer read port use it.
-- Reset `rst`: active high, synchronous, from `reset_gen` (power-on hold plus the P43 button); `pix_rst` is `rst` synchronized into `pix_clk` and held until PLL lock.
+- Reset `rst`: active high, synchronous, from `reset_gen` (power-on hold plus the P43 button); `pix_rst` is `rst` synchronized into `pix_clk`; a drop in PLL lock does not reset the pixel-clock logic.
 - Radiant primitives: SP256K (SPRAM), MAC16 via `pmi_dsp`, PLL_B (instantiated directly in `vga_pll`), HSOSC.
 - Shared ports use an OR-bus: every unit drives all of its shared-port outputs (SPRAM core port, vector-register ports, score-buffer write, lane-0 borrow) to 0 whenever it is not executing, and `gpt_top` ORs them together. `done` outputs are ORed into `unit_done`.
 - Shared definitions live in `gpt_pkg.sv`; import it, never duplicate constants.
