@@ -2,13 +2,13 @@
 // Softmax sampling of the next token from int16 scores with logit_frac
 // fractional bits. Hardware-independent; the random source is in
 // sample_rng.c. sample_index can also return the softmax probabilities it
-// samples from, and sample_format turns them into the 40-column line shown
-// on the screen: the chosen token and its probability, then the most
-// likely tokens, highest first (ties to the lower token), with integer
-// percentages and '.' for end of word (token 26).
+// samples from, and sample_format turns them into the line shown on the
+// screen: the chosen token and its probability, then the most likely
+// tokens, highest first (ties to the lower token), with integer
+// percentages and '.' for end of word (token 26). Every percentage has
+// three digits, so each entry keeps its screen column and 100 fits.
 
 #include <math.h>
-#include <stdio.h>
 
 #include "sample.h"
 
@@ -61,27 +61,27 @@ static int percent(float p) {
     return (int) (100.0f * p + 0.5f);
 }
 
-// Appends " c nn" (the percentage with at least two digits, 0 to 100) to
-// line at len and returns the new length. The digits are written here
-// because the SEGGER runtime's printf printed %02d as "2d" on the board.
-static int append_entry(char *line, int len, int token, int pct) {
-    line[len++] = ' ';
-    line[len++] = token_char(token);
-    line[len++] = ' ';
-    if (pct >= 100) {
-        line[len++] = (char) ('0' + pct / 100);
-    }
+// Appends pct (0 to 100) as three zero-padded digits and returns the new
+// length. The digits are written here because the SEGGER runtime's printf
+// printed %02d as "2d" on the board.
+static int append_percent(char *line, int len, int pct) {
+    line[len++] = (char) ('0' + pct / 100);
     line[len++] = (char) ('0' + (pct / 10) % 10);
     line[len++] = (char) ('0' + pct % 10);
-    line[len] = '\0';
     return len;
 }
 
 void sample_format(char line[SAMPLE_LINE_SIZE], const float prob[27],
                    uint8_t chosen) {
     int used[N_TOKENS] = {0};
-    int len = snprintf(line, SAMPLE_LINE_SIZE, "%c %d%% |",
-                       token_char(chosen), percent(prob[chosen]));
+    int len = 0;
+
+    line[len++] = token_char(chosen);
+    line[len++] = ' ';
+    len = append_percent(line, len, percent(prob[chosen]));
+    line[len++] = '%';
+    line[len++] = ' ';
+    line[len++] = '|';
 
     for (int k = 0; k < SAMPLE_TOP; k++) {
         int best = -1;
@@ -91,6 +91,10 @@ void sample_format(char line[SAMPLE_LINE_SIZE], const float prob[27],
             }
         }
         used[best] = 1;
-        len = append_entry(line, len, best, percent(prob[best]));
+        line[len++] = ' ';
+        line[len++] = token_char(best);
+        line[len++] = ' ';
+        len = append_percent(line, len, percent(prob[best]));
     }
+    line[len] = '\0';
 }

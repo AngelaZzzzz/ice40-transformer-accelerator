@@ -109,7 +109,7 @@ static void check_line(const float prob[N_TOKENS], uint8_t chosen,
     char line[SAMPLE_LINE_SIZE];
 
     sample_format(line, prob, chosen);
-    if (strcmp(line, expected) != 0 || strlen(line) > 40) {
+    if (strcmp(line, expected) != 0 || strlen(line) != 38) {
         errors++;
         printf("FAILED: %s: got \"%s\", expected \"%s\"\n", msg, line,
                expected);
@@ -185,20 +185,20 @@ int main(void) {
     prob[0]  = 0.08f;           // a
     prob[24] = 0.07f;           // y
     prob[26] = 0.05f;           // end of word
-    check_line(prob, 11, "l 26% | l 26 i 26 e 12 a 08 y 07",
+    check_line(prob, 11, "l 026% | l 026 i 026 e 012 a 008 y 007",
                "sampling line");
-    check_line(prob, 26, ". 5% | l 26 i 26 e 12 a 08 y 07",
+    check_line(prob, 26, ". 005% | l 026 i 026 e 012 a 008 y 007",
                "end of word chosen, shown as '.'");
     zero(prob);
     prob[26] = 0.6f;
     prob[3]  = 0.2f;
     prob[7]  = 0.2f;
-    check_line(prob, 26, ". 60% | . 60 d 20 h 20 a 00 b 00",
+    check_line(prob, 26, ". 060% | . 060 d 020 h 020 a 000 b 000",
                "end of word in the top 5; ties to the lower token");
     zero(prob);
     prob[25] = 1.0f;
-    check_line(prob, 25, "z 100% | z 100 a 00 b 00 c 00 d 00",
-               "100% fits 40 columns");
+    check_line(prob, 25, "z 100% | z 100 a 000 b 000 c 000 d 000",
+               "100% in both fields; every line 38 characters");
 
     if (errors == 0) {
         printf("PASSED\n");
