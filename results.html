@@ -320,8 +320,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#summary" id="toc-summary" class="nav-link active" data-scroll-target="#summary">Summary</a></li>
   <li><a href="#correctness" id="toc-correctness" class="nav-link" data-scroll-target="#correctness">Correctness</a></li>
   <li><a href="#speed" id="toc-speed" class="nav-link" data-scroll-target="#speed">Speed</a></li>
-  <li><a href="#fpga-resources-and-timing" id="toc-fpga-resources-and-timing" class="nav-link" data-scroll-target="#fpga-resources-and-timing">FPGA resources and timing</a></li>
-  <li><a href="#sample-output" id="toc-sample-output" class="nav-link" data-scroll-target="#sample-output">Sample output</a></li>
+  <li><a href="#fpga-resources" id="toc-fpga-resources" class="nav-link" data-scroll-target="#fpga-resources">FPGA resources</a></li>
   </ul>
 </nav>
     </div>
@@ -351,81 +350,50 @@ ul.task-list li input[type="checkbox"] {
 
 <section id="summary" class="level2">
 <h2 class="anchored" data-anchor-id="summary">Summary</h2>
-<!-- TODO: what was demonstrated, and which specifications on the home
-page were met -->
+<p>The design meets every specification listed on the <a href="./index.html#specifications">home page</a>. A user types a prefix, presses Enter, and the completed name appears on the monitor with no perceptible delay.</p>
 </section>
 <section id="correctness" class="level2">
 <h2 class="anchored" data-anchor-id="correctness">Correctness</h2>
 <ul>
-<li><strong>Quantization:</strong> the integer model, which matches the hardware bit for bit, has a validation loss of 1.977 nats per letter, against 1.975 for the floating-point model.</li>
-<li><strong>Instruction-set simulator:</strong> a Python simulator of the processor’s instruction set produces the same scores as the integer model on 200 of 200 validation words.</li>
-<li><strong>Hardware:</strong> in the bring-up test, all 27 scores the FPGA computed matched the Python integer model exactly, and every weight read back from SPRAM matched what the MCU wrote.</li>
+<li><strong>Quantization:</strong> the integer model, which the hardware matches bit for bit, has a validation loss of 1.977 nats per letter, against 1.975 for the floating-point model.</li>
+<li><strong>Simulation:</strong> for seven test prefixes, the 27 scores and the attention cache computed by the complete FPGA design match the integer model exactly after every letter.</li>
+<li><strong>Hardware:</strong> the scores the FPGA computes match the integer model exactly, and every weight read back from SPRAM matches what the MCU wrote.</li>
 </ul>
-<!-- TODO: simulation results of the testbenches; scores on hardware
-for the full program -->
 </section>
 <section id="speed" class="level2">
 <h2 class="anchored" data-anchor-id="speed">Speed</h2>
-<p>Estimated cycles per letter at 48 MHz:</p>
+<p>Each letter takes 17,475 clock cycles, which is 0.36 ms at 48 MHz. A 15-letter word therefore needs about 6 ms of computation, which a user can’t notice. About three quarters of the cycles are multiply-accumulates.</p>
+<p>For comparison, gateGPT runs a model 12 times smaller (8,664 parameters) in 14.5 to 18.6 µs per letter on a Virtex-5. We run a larger model on a device with 13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency.</p>
+</section>
+<section id="fpga-resources" class="level2">
+<h2 class="anchored" data-anchor-id="fpga-resources">FPGA resources</h2>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
 <thead>
 <tr class="header">
-<th>Part</th>
-<th>Cycles</th>
+<th>Resource</th>
+<th>Used</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Multiply-accumulates: (12Ld² + Vd + 2LTd) / 8 lanes = 104,128 / 8</td>
-<td>13,016</td>
+<td>sysDSP blocks</td>
+<td>8 of 8</td>
 </tr>
 <tr class="even">
-<td>5 RMSNorms × 128</td>
-<td>640</td>
+<td>SPRAM blocks</td>
+<td>4 of 4 (82% full)</td>
 </tr>
 <tr class="odd">
-<td>8 softmaxes (4 heads × 2 layers) × 50</td>
-<td>400</td>
+<td>EBR blocks</td>
+<td>21 of 30</td>
 </tr>
 <tr class="even">
-<td>~70 instructions × ~16 cycles of start-up and drain</td>
-<td>1,120</td>
-</tr>
-<tr class="odd">
-<td><strong>Total</strong></td>
-<td><strong>~15,200 cycles = 0.32 ms</strong></td>
+<td>PLL</td>
+<td>1 of 1</td>
 </tr>
 </tbody>
 </table>
-<p>A 15-letter word therefore needs about 5 ms of computation, which a user can’t notice. About 85% of the cycles are multiply-accumulates. For comparison, gateGPT runs a model 12 times smaller (8,664 parameters) in 14.5 to 18.6 µs per letter, but its multipliers are idle 85 to 88% of the time. We run a larger model on a device with 13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency.</p>
-<!-- TODO: measured time per letter on hardware -->
-</section>
-<section id="fpga-resources-and-timing" class="level2">
-<h2 class="anchored" data-anchor-id="fpga-resources-and-timing">FPGA resources and timing</h2>
-<p>The matrix-vector datapath alone, which does nearly all of the arithmetic, uses 1,309 of 5,280 LUTs (25%) and 631 flip-flops (12%), along with all 8 DSP blocks and all 4 SPRAM blocks. It meets 48 MHz with no setup or hold violations.</p>
-<!-- TODO: LUT, register, EBR, SPRAM and DSP usage and maximum frequency
-of the complete design from the Radiant reports -->
-</section>
-<section id="sample-output" class="level2">
-<h2 class="anchored" data-anchor-id="sample-output">Sample output</h2>
-<!-- TODO: names generated for a few prefixes -->
-<div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Note</span>To do
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Summary, complete-design resources and timing, measured speed and sample output.</p>
-</div>
-</div>
+<p>The matrix-vector datapath, which does nearly all of the arithmetic, uses 1,309 of 5,280 LUTs (25%) and 631 flip-flops (12%), and meets 48 MHz with no setup or hold violations.</p>
 
 
 </section>

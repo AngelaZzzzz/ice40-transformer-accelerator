@@ -325,7 +325,6 @@ ul.task-list li input[type="checkbox"] {
   <ul>
   <li><a href="#system-block-diagram" id="toc-system-block-diagram" class="nav-link active" data-scroll-target="#system-block-diagram">System block diagram</a></li>
   <li><a href="#schematics" id="toc-schematics" class="nav-link" data-scroll-target="#schematics">Schematics</a></li>
-  <li><a href="#division-of-work" id="toc-division-of-work" class="nav-link" data-scroll-target="#division-of-work">Division of work</a></li>
   <li><a href="#new-hardware" id="toc-new-hardware" class="nav-link" data-scroll-target="#new-hardware">New hardware</a>
   <ul class="collapse">
   <li><a href="#vga-monitor" id="toc-vga-monitor" class="nav-link" data-scroll-target="#vga-monitor">VGA monitor</a></li>
@@ -365,59 +364,52 @@ ul.task-list li input[type="checkbox"] {
 <div id="fig-system" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-system-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="images/system_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: System block diagram. The STM32L432KC reads the PS/2 keyboard and drives the iCE40UP5K over SPI. Inside the FPGA, the transformer vector processor runs at 48 MHz from the internal oscillator, and the VGA text controller runs at 25.125 MHz from a PLL on the 12 MHz board oscillator. Click to enlarge."><img src="images/system_block_diagram.png" class="img-fluid figure-img"></a>
+<a href="images/system_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: System block diagram. Click to enlarge."><img src="images/system_block_diagram.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-system-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;1: System block diagram. The STM32L432KC reads the PS/2 keyboard and drives the iCE40UP5K over SPI. Inside the FPGA, the transformer vector processor runs at 48 MHz from the internal oscillator, and the VGA text controller runs at 25.125 MHz from a PLL on the 12 MHz board oscillator. Click to enlarge.
+Figure&nbsp;1: System block diagram. Click to enlarge.
 </figcaption>
 </figure>
 </div>
-<p>A typed letter goes from the keyboard to the MCU, which sends a RUN command over SPI. The FPGA’s sequencer steps through the model program on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples the next letter, and writes it to the text buffer with WRITE_CHAR. The VGA text controller draws the buffer on the monitor. The instruction set, SPI commands and pin assignments are defined in the <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md">interface specification</a>.</p>
-<!-- TODO: expand the data flow description if needed -->
+<p>A typed letter goes from the keyboard to the MCU, which sends it to the FPGA over SPI. The FPGA runs the model program for that letter and raises DONE. The MCU reads back the 27 scores, samples the next letter and writes it to the FPGA’s text buffer, which the VGA text controller draws on the monitor.</p>
 </section>
 <section id="schematics" class="level2">
 <h2 class="anchored" data-anchor-id="schematics">Schematics</h2>
 <div id="fig-schematic" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-schematic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="images/system_schematic.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="Figure&nbsp;2: Wiring schematic. The PS/2 socket connects to the Nucleo-L432KC (clock on PA8, data on PB1, 4.7 kΩ pull-ups to 5 V). The Nucleo is the SPI master to the UPduino (SCK, MOSI, MISO, CS_N) and the UPduino signals DONE back. The UPduino drives the VGA HD15 connector: HSYNC and VSYNC directly, red, green and blue through 270 Ω resistors. Click to enlarge."><img src="images/system_schematic.png" class="img-fluid figure-img"></a>
+<a href="images/system_schematic.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="Figure&nbsp;2: Wiring schematic. Click to enlarge."><img src="images/system_schematic.png" class="img-fluid figure-img"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-schematic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;2: Wiring schematic. The PS/2 socket connects to the Nucleo-L432KC (clock on PA8, data on PB1, 4.7 kΩ pull-ups to 5 V). The Nucleo is the SPI master to the UPduino (SCK, MOSI, MISO, CS_N) and the UPduino signals DONE back. The UPduino drives the VGA HD15 connector: HSYNC and VSYNC directly, red, green and blue through 270 Ω resistors. Click to enlarge.
+Figure&nbsp;2: Wiring schematic. Click to enlarge.
 </figcaption>
 </figure>
 </div>
-<p>The 270 Ω series resistors and the monitor’s 75 Ω input termination form a divider that brings the 3.3 V FPGA outputs down to about 0.7 V, the full-scale level of an analog VGA color input. Pin assignments are listed in sections 7 and 8 of the <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md">interface specification</a>.</p>
-</section>
-<section id="division-of-work" class="level2">
-<h2 class="anchored" data-anchor-id="division-of-work">Division of work</h2>
-<p>Inference is a long sequence of multiply-accumulates, and its speed depends on how fast weights reach the multipliers. The single-issue Cortex-M4 spends several instructions per operation loading, unpacking and multiplying each weight, while the FPGA reads the full 64-bit width of its SPRAM every cycle and feeds eight multipliers at once. The FPGA therefore runs the model, and the MCU handles everything around it: the keyboard, loading the model, sampling each letter and managing the text on the screen.</p>
+<p>The PS/2 clock and data lines are pulled up to 5 V through 4.7 kΩ. The 270 Ω series resistors on red, green and blue form a divider with the monitor’s 75 Ω input termination, which brings the 3.3 V FPGA outputs down to about 0.7 V, the full-scale level of an analog VGA input. Pin assignments are listed in sections 7 and 8 of the <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md">interface specification</a>.</p>
 </section>
 <section id="new-hardware" class="level2">
 <h2 class="anchored" data-anchor-id="new-hardware">New hardware</h2>
 <section id="vga-monitor" class="level3">
 <h3 class="anchored" data-anchor-id="vga-monitor">VGA monitor</h3>
-<p>The FPGA generates 640 × 480 VGA at 60 Hz from a 25.125 MHz pixel clock. The screen is a 40 × 15 grid of characters, each an 8 × 16 glyph drawn at twice its size. Each cell stores a 7-bit character and one color bit, so typed letters appear in white and generated letters in green. The red, green and blue outputs each go through a 270 Ω resistor into the monitor’s 75 Ω input, which brings 3.3 V down to the 0.7 V full-scale level of an analog VGA input.</p>
-<!-- TODO: more on VGA timing and the text controller if needed -->
+<p>The FPGA generates 640 × 480 VGA at 60 Hz from a 25.125 MHz pixel clock. The screen is a 40 × 15 grid of characters, each an 8 × 16 glyph drawn at twice its size. Each cell stores a 7-bit character and one color bit, so typed letters appear in white and generated letters in green.</p>
 </section>
 <section id="ps2-keyboard" class="level3">
 <h3 class="anchored" data-anchor-id="ps2-keyboard">PS/2 keyboard</h3>
-<p>A native PS/2 keyboard (not USB with an adapter) connects through a mini-DIN-6 breakout. The keyboard drives a clock and a data line, each pulled up to 5 V through 4.7 kΩ. The MCU takes an interrupt on every falling edge of the clock, reads one data bit, and decodes the 11-bit frames into scan codes and then into keys.</p>
-<!-- TODO: PS/2 frame format and scan codes, if needed -->
+<p>A native PS/2 keyboard connects through a mini-DIN-6 breakout. The keyboard drives a clock and a data line. The MCU takes an interrupt on every falling edge of the clock, reads one data bit, and decodes the 11-bit frames into scan codes and then into keys.</p>
 </section>
 <section id="ice40up5k-resources-beyond-the-labs" class="level3">
 <h3 class="anchored" data-anchor-id="ice40up5k-resources-beyond-the-labs">iCE40UP5K resources beyond the labs</h3>
 <ul>
 <li><strong>sysDSP:</strong> each of the 8 DSP blocks is the multiply-accumulator for one lane of the matrix-vector engine.</li>
-<li><strong>SPRAM:</strong> the four 256 Kb blocks (128 KB) hold the weights and the attention cache. The bitstream cannot initialize SPRAM, so the MCU writes the weights over SPI at power-up.</li>
-<li><strong>EBR:</strong> the block RAMs hold the vector registers, the program, the exponential, reciprocal and reciprocal-square-root lookup tables, the score buffer, the font and the character grid.</li>
-<li><strong>PLL:</strong> the pixel clock comes from a PLL driven by the UPduino’s 12 MHz oscillator; the processor runs at 48 MHz from the internal oscillator.</li>
+<li><strong>SPRAM:</strong> the four 256 Kb blocks (128 KB) hold the weights and the attention cache.</li>
+<li><strong>EBR:</strong> the block RAMs hold the vector registers, the program, the lookup tables, the score buffer, the font and the text buffer.</li>
+<li><strong>PLL:</strong> the pixel clock comes from a PLL driven by the UPduino’s 12 MHz oscillator.</li>
 </ul>
 </section>
 <section id="stm32l432kc-resources-beyond-the-labs" class="level3">
 <h3 class="anchored" data-anchor-id="stm32l432kc-resources-beyond-the-labs">STM32L432KC resources beyond the labs</h3>
 <ul>
-<li><strong>RNG:</strong> the hardware random number generator supplies true randomness for sampling, so pressing Enter repeatedly with the same prefix produces different words.</li>
+<li><strong>RNG:</strong> the hardware random number generator supplies the randomness for sampling, so pressing Enter repeatedly with the same prefix produces different words.</li>
 </ul>
 
 

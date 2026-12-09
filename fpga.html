@@ -326,12 +326,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#overview" id="toc-overview" class="nav-link active" data-scroll-target="#overview">Overview</a></li>
   <li><a href="#the-model" id="toc-the-model" class="nav-link" data-scroll-target="#the-model">The model</a></li>
   <li><a href="#instruction-set" id="toc-instruction-set" class="nav-link" data-scroll-target="#instruction-set">Instruction set</a></li>
-  <li><a href="#execution-units" id="toc-execution-units" class="nav-link" data-scroll-target="#execution-units">Execution units</a>
-  <ul class="collapse">
-  <li><a href="#matrix-vector-engine" id="toc-matrix-vector-engine" class="nav-link" data-scroll-target="#matrix-vector-engine">Matrix-vector engine</a></li>
-  <li><a href="#element-wise-unit-vecop-and-kv-store" id="toc-element-wise-unit-vecop-and-kv-store" class="nav-link" data-scroll-target="#element-wise-unit-vecop-and-kv-store">Element-wise unit (vecop) and KV store</a></li>
-  <li><a href="#rmsnorm-and-softmax" id="toc-rmsnorm-and-softmax" class="nav-link" data-scroll-target="#rmsnorm-and-softmax">RMSNorm and softmax</a></li>
-  </ul></li>
+  <li><a href="#execution-units" id="toc-execution-units" class="nav-link" data-scroll-target="#execution-units">Execution units</a></li>
   <li><a href="#memories" id="toc-memories" class="nav-link" data-scroll-target="#memories">Memories</a></li>
   <li><a href="#vga-text-display" id="toc-vga-text-display" class="nav-link" data-scroll-target="#vga-text-display">VGA text display</a></li>
   <li><a href="#timing-closure" id="toc-timing-closure" class="nav-link" data-scroll-target="#timing-closure">Timing closure</a></li>
@@ -375,7 +370,6 @@ Figure&nbsp;1: Block diagram of <code>gpt_top</code>, with the instance name abo
 </figcaption>
 </figure>
 </div>
-<p>The command decoder turns the seven SPI commands into memory writes, a run pulse for the sequencer, and reads of the SPRAM and the score buffer. The sequencer sends each instruction to all five execution units with a one-cycle start pulse, and only the unit that owns the opcode acts on it. The units share the SPRAM, the vector registers, the score buffer and lane 0 without multiplexers: each unit drives its outputs to 0 while it is idle, and <code>gpt_top</code> ORs them together.</p>
 </section>
 <section id="the-model" class="level2">
 <h2 class="anchored" data-anchor-id="the-model">The model</h2>
@@ -392,7 +386,7 @@ Figure&nbsp;1: Block diagram of <code>gpt_top</code>, with the instance name abo
 <td>2</td>
 </tr>
 <tr class="even">
-<td>Width d</td>
+<td>Width</td>
 <td>64</td>
 </tr>
 <tr class="odd">
@@ -401,160 +395,94 @@ Figure&nbsp;1: Block diagram of <code>gpt_top</code>, with the instance name abo
 </tr>
 <tr class="even">
 <td>MLP width</td>
-<td>256 (4d)</td>
+<td>256</td>
 </tr>
 <tr class="odd">
-<td>Context length T</td>
+<td>Context length</td>
 <td>16 letters</td>
 </tr>
 <tr class="even">
-<td>Vocabulary V</td>
+<td>Vocabulary</td>
 <td>27 symbols (26 letters + start/end)</td>
 </tr>
 <tr class="odd">
-<td>Weights and K/V cache entries</td>
-<td>8-bit</td>
+<td>Weights</td>
+<td>102,784, 8 bits each</td>
 </tr>
 <tr class="even">
 <td>Activations</td>
-<td>16-bit</td>
-</tr>
-<tr class="odd">
-<td>Accumulators</td>
-<td>32-bit</td>
+<td>16-bit, with 32-bit accumulators</td>
 </tr>
 </tbody>
 </table>
-<p>The model has 12Ld² + (2V + T)d = 102,784 weights, counted as in Kaplan et al., Table 1, plus V·d for an output layer separate from the letter embedding, as in microgpt.</p>
 </section>
 <section id="instruction-set" class="level2">
 <h2 class="anchored" data-anchor-id="instruction-set">Instruction set</h2>
-<p>A sequencer fetches coarse-grained vector instructions from a 256 × 48-bit program memory and dispatches each one to an execution unit, which pulses done when it finishes. The program for one letter is 54 instructions.</p>
+<p>A sequencer reads vector instructions from a 256 × 48-bit program memory and starts one execution unit for each. The program for one letter is 54 instructions: it passes once through both layers, caches that letter’s attention keys and values, writes the 27 output scores and raises DONE.</p>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
 <thead>
 <tr class="header">
-<th>Opcode</th>
 <th>Instruction</th>
 <th>Unit</th>
+<th>What it does</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>0</td>
-<td>HALT</td>
-<td>sequencer</td>
-</tr>
-<tr class="even">
-<td>1</td>
 <td>EMBED</td>
 <td>vecop</td>
+<td>adds the letter and position embeddings</td>
 </tr>
-<tr class="odd">
-<td>2</td>
+<tr class="even">
 <td>MATVEC</td>
 <td>matrix-vector engine</td>
+<td>multiplies a matrix in SPRAM by a vector</td>
 </tr>
-<tr class="even">
-<td>3</td>
+<tr class="odd">
 <td>KVSTORE</td>
 <td>kv_store</td>
+<td>copies a key or value vector into the attention cache</td>
 </tr>
-<tr class="odd">
-<td>4</td>
+<tr class="even">
 <td>VADD</td>
 <td>vecop</td>
-</tr>
-<tr class="even">
-<td>5</td>
-<td>VMUL</td>
-<td>vecop (a no-op: unused by the program)</td>
+<td>adds two vectors (residual connections)</td>
 </tr>
 <tr class="odd">
-<td>6</td>
 <td>VRELU</td>
 <td>vecop</td>
+<td>replaces negative elements with 0</td>
 </tr>
 <tr class="even">
-<td>7</td>
 <td>RMSNORM</td>
 <td>rmsnorm_unit</td>
+<td>normalizes a vector</td>
 </tr>
 <tr class="odd">
-<td>8</td>
 <td>SOFTMAX</td>
 <td>softmax_unit</td>
+<td>turns attention scores into weights</td>
+</tr>
+<tr class="even">
+<td>HALT</td>
+<td>sequencer</td>
+<td>ends the program and raises DONE</td>
 </tr>
 </tbody>
 </table>
-<p>Each instruction holds a 4-bit opcode, 7-bit source and destination vector-register addresses (in units of 8 words), a 14-bit SPRAM row, row and column counts, a 4-bit requantization shift and 2 flag bits. When the MCU sends a letter, the program passes once through every layer, caches that letter’s attention keys and values, writes the 27 output scores to the score buffer and raises DONE. The full encoding is in section 3 of <code>docs/interface_spec.md</code>.</p>
+<p>The instruction encoding is in section 3 of the <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md">interface specification</a>.</p>
 </section>
 <section id="execution-units" class="level2">
 <h2 class="anchored" data-anchor-id="execution-units">Execution units</h2>
-<section id="matrix-vector-engine" class="level3">
-<h3 class="anchored" data-anchor-id="matrix-vector-engine">Matrix-vector engine</h3>
-<p>Eight lanes, each a sysDSP block, compute eight rows of a matrix-vector product at once. Every cycle the lanes share one 16-bit activation while each reads its own 8-bit weight from one 64-bit SPRAM word. Each lane accumulates in 32 bits; the longest sum, 256 terms, fits easily. A requantizer rounds, shifts and saturates the results back to 16 bits. The RMSNorm and softmax units borrow lane 0 for their multiplies.</p>
-<p>Each lane multiplies inside its sysDSP block, with the block’s input and product registers enabled, and accumulates in a 32-bit adder built from logic cells. A term reaches the accumulator three cycles after its operands enter the lane. The engine issues one column per cycle, so a matrix with R rows and C columns takes (R/8) × C cycles, plus 8 cycles between row groups and about 20 cycles to fill and drain the pipeline.</p>
-<p>When a row group finishes, its eight sums pass one per cycle through a single requantizer, during the 8-cycle pause before the next group starts. The requantizer has four stages:</p>
-<ol type="1">
-<li>register the sum and decode the rounding constant 2<sup>(s−1)</sup> from the shift s;</li>
-<li>add the rounding constant in 33 bits, so the add can’t overflow;</li>
-<li>shift right arithmetically by s;</li>
-<li>saturate to 16 bits, or to 8 bits for the keys and values that go into the cache.</li>
-</ol>
-<p>Results go to the vector registers, or to the score buffer for the output layer.</p>
-<p>RMSNorm and softmax each need one multiplier, and all eight DSP blocks belong to the lanes, so those two units borrow lane 0. While a unit asserts its request signal, lane 0 takes its operands and its enable and clear controls from that unit in place of the engine, and the unit reads the product from the lane’s accumulator three cycles later. The program never runs a matrix-vector product during a borrow.</p>
-</section>
-<section id="element-wise-unit-vecop-and-kv-store" class="level3">
-<h3 class="anchored" data-anchor-id="element-wise-unit-vecop-and-kv-store">Element-wise unit (vecop) and KV store</h3>
-<p>The element-wise unit runs the three instructions that work on one element at a time.</p>
-<ul>
-<li><strong>EMBED</strong> adds the letter embedding and the position embedding. For each of the 8 SPRAM words of a 64-element embedding, it reads the letter word and the position word, then adds the two bytes in each lane, shifts the sum left to the activation scale, saturates it to 16 bits and writes it, one lane per cycle. Each word takes 11 cycles.</li>
-<li><strong>VADD</strong> adds one vector into another with saturation. The program uses it for the two residual connections in each layer.</li>
-<li><strong>VRELU</strong> replaces negative elements with 0.</li>
-</ul>
-<p>VADD and VRELU read one element per cycle and write it three cycles later, so a C-element vector takes about C + 4 cycles. VMUL is defined in the instruction set, but the program doesn’t use it and the device has no LUTs to spare, so the unit finishes a VMUL without writing anything.</p>
-<p>Attention needs the keys and values of every earlier letter. The processor doesn’t recompute them: after each letter, the KV store copies the low byte of that letter’s 64 key elements and 64 value elements from the vector registers into a cache in SPRAM, in the same layout as a weight matrix. The attention scores and the weighted sum of the values are then ordinary matrix-vector products against the cache.</p>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th></th>
-<th>Matrix the cache holds, per head</th>
-<th>Writes per KVSTORE</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Keys</td>
-<td>16 positions × 16 channels</td>
-<td>64 single-byte writes</td>
-</tr>
-<tr class="even">
-<td>Values</td>
-<td>16 channels × 16 positions</td>
-<td>8 full-word writes</td>
-</tr>
-</tbody>
-</table>
-<p>A new key is one row of its matrix, spread over 16 words, so the unit writes one byte at a time with a byte mask that leaves the other positions untouched. A new value is one column, which is 8 channels per word, so the unit collects 8 bytes and writes the whole word. Either form takes about 66 cycles.</p>
-</section>
-<section id="rmsnorm-and-softmax" class="level3">
-<h3 class="anchored" data-anchor-id="rmsnorm-and-softmax">RMSNorm and softmax</h3>
-<p>Both are fixed-point and bit-exact with the integer reference model. They use 256-entry lookup tables with power-of-two scaling in place of square roots, exponentials and division. Against floating point, this costs only 0.002 nats of validation loss.</p>
-<p>RMSNorm reads its input vector twice and takes about 2C + 16 cycles, 144 for the 64-element vectors in the program:</p>
-<ol type="1">
-<li><strong>Sum:</strong> square each element on lane 0, after a right shift that keeps the sum within 32 bits, and accumulate.</li>
-<li><strong>Normalize:</strong> divide the sum by 64 for the mean square, find its leading one, and use the parity of that bit position and the 7 bits below it to look up the reciprocal square root (5 cycles).</li>
-<li><strong>Output:</strong> multiply each element by the table value on lane 0, shift right with rounding, saturate and write.</li>
-</ol>
-<p>Softmax works in place on the 16 attention scores of one head. It reads them three times and stores none of them, in about 3C + 20 cycles, 68 for C = 16:</p>
-<ol type="1">
-<li><strong>Maximum:</strong> find the largest score among the positions up to the current letter.</li>
-<li><strong>Exponentials:</strong> look up exp of each score’s distance below the maximum and add the results. The table holds 32767 · e<sup>−j/16</sup>.</li>
-<li><strong>Reciprocal:</strong> find the leading one of the sum and use the 8 bits below it to look up the reciprocal (4 cycles).</li>
-<li><strong>Output:</strong> look up each exponential again, multiply it by the reciprocal on lane 0, round, clamp and write. Positions after the current letter get 0.</li>
-</ol>
-<p>In both units a pipeline stage holds one small step, such as a compare, a table read or part of a shift, so that each fits in the 20.8 ns clock period.</p>
-</section>
+<p><strong>Matrix-vector engine.</strong> Eight lanes, each a sysDSP block, compute eight rows of a matrix-vector product at once. Every cycle the lanes share one 16-bit activation while each reads its own 8-bit weight from one 64-bit SPRAM word, and each accumulates in 32 bits. A four-stage requantizer then rounds, shifts and saturates each sum back to 16 bits. A matrix with R rows and C columns takes about (R/8) × C cycles.</p>
+<p><strong>Attention cache.</strong> Attention needs the keys and values of every earlier letter. After each letter, the KV store copies that letter’s keys and values into a cache in SPRAM, laid out like a weight matrix, so the attention scores and the weighted sum of values are ordinary matrix-vector products.</p>
+<p><strong>RMSNorm and softmax.</strong> Both are fixed-point and use 256-entry lookup tables in place of square roots, exponentials and division, which costs 0.002 nats of validation loss against floating point. Each needs one multiplier, and all eight DSP blocks belong to the lanes, so these two units borrow lane 0.</p>
+<p><strong>Shared ports.</strong> The units share the SPRAM, the vector registers and lane 0 without multiplexers: each unit drives its outputs to 0 while it is idle, and <code>gpt_top</code> ORs them together.</p>
 </section>
 <section id="memories" class="level2">
 <h2 class="anchored" data-anchor-id="memories">Memories</h2>
@@ -575,11 +503,11 @@ Figure&nbsp;1: Block diagram of <code>gpt_top</code>, with the instance name abo
 <tr class="odd">
 <td>SPRAM</td>
 <td>4 × 256 Kb = 128 KB, as 64-bit words</td>
-<td>102,784 B of weights + 4,096 B of K/V cache (82% full)</td>
+<td>weights and the K/V cache (82% full)</td>
 </tr>
 <tr class="even">
 <td>Vector registers</td>
-<td>1,024 × 16 bits, 8 EBR (copied for two read ports)</td>
+<td>1,024 × 16 bits, 8 EBR</td>
 <td>activations</td>
 </tr>
 <tr class="odd">
@@ -609,16 +537,15 @@ Figure&nbsp;1: Block diagram of <code>gpt_top</code>, with the instance name abo
 </tr>
 </tbody>
 </table>
-<p>SPRAM can’t be initialized from the bitstream, so the MCU writes the weights at power-up. The lookup tables, font and program memory contents come from the bitstream.</p>
+<p>SPRAM can’t be initialized from the bitstream, so the MCU writes the weights at power-up.</p>
 </section>
 <section id="vga-text-display" class="level2">
 <h2 class="anchored" data-anchor-id="vga-text-display">VGA text display</h2>
-<p>A timing generator produces 640 × 480 at 60 Hz from the 25.125 MHz pixel clock. The renderer looks up each character in the text buffer, then its glyph row in the font ROM, and draws each glyph at twice its size, white for typed letters and green for generated ones. A scroll register, passed from the processor clock domain through a two-flip-flop synchronizer and loaded during vertical blanking, sets which buffer row appears at the top of the screen.</p>
+<p>A timing generator produces 640 × 480 at 60 Hz from the pixel clock. The renderer looks up each character in the text buffer, then its glyph row in the font ROM, and draws each glyph at twice its size, white for typed letters and green for generated ones.</p>
 </section>
 <section id="timing-closure" class="level2">
 <h2 class="anchored" data-anchor-id="timing-closure">Timing closure</h2>
-<p>The matrix-vector datapath first reached 44.5 MHz. After we pipelined the requantizer and duplicated a high-fanout enable signal, it met 48 MHz with no setup or hold violations (about 0.04 ns of slack).</p>
-<!-- TODO: timing of the complete design from the Radiant report -->
+<p>The matrix-vector datapath first reached 44.5 MHz. After we pipelined the requantizer and duplicated a high-fanout enable signal, it met 48 MHz with no setup or hold violations.</p>
 
 
 </section>

@@ -51,9 +51,6 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/bootstrap/bootstrap-be19bfd299d201ad2a610e10f8bdce5d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
 <link href="site_libs/bootstrap/bootstrap-dark-c6b326e6aa96b0492673e4f3a0e0d1eb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link href="site_libs/bootstrap/bootstrap-be19bfd299d201ad2a610e10f8bdce5d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
-<script src="site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
-<link href="site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
-<link href="site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -87,10 +84,7 @@ ul.task-list li input[type="checkbox"] {
 <link rel="stylesheet" href="styles.css">
 <meta property="og:title" content="iCE40 Transformer Accelerator">
 <meta property="og:description" content="A character-level transformer that generates names, running on a 5,280-LUT FPGA">
-<meta property="og:image" content="https://AngelaZzzzz.github.io/ice40-transformer-accelerator/images/system_block_diagram.png">
 <meta property="og:site_name" content="iCE40 Transformer Accelerator">
-<meta property="og:image:height" content="1770">
-<meta property="og:image:width" content="3150">
 </head>
 
 <body class="nav-fixed fullcontent quarto-light"><script id="quarto-html-before-body" type="application/javascript">
@@ -353,8 +347,7 @@ ul.task-list li input[type="checkbox"] {
 <section id="abstract" class="level2">
 <h2 class="anchored" data-anchor-id="abstract">Abstract</h2>
 <p>We built a text generator in which an iCE40UP5K FPGA runs a two-layer character-level transformer based on Andrej Karpathy’s microgpt. A user types the start of a name on a PS/2 keyboard and presses Enter; the system completes the name on a VGA monitor with no perceptible delay. An STM32L432KC microcontroller loads the model into the FPGA at power-up, sends the letters over SPI, and samples each next letter from the scores the FPGA returns. On the FPGA, a sequencer runs the model as a program of vector instructions on eight multiply-accumulate lanes, and a VGA text controller draws typed letters in white and generated letters in green.</p>
-<!-- TODO: add the headline results (bit-exact with the Python model on
-hardware, time per letter, resource use) -->
+<p>The FPGA’s output matches our Python reference model bit for bit, and each letter takes 0.36 ms to compute.</p>
 </section>
 <section id="demo" class="level2">
 <h2 class="anchored" data-anchor-id="demo">Demo</h2>
@@ -381,35 +374,21 @@ allow="autoplay" allowfullscreen></iframe></div> -->
 </div>
 </div>
 </section>
-<section id="system-at-a-glance" class="level2">
-<h2 class="anchored" data-anchor-id="system-at-a-glance">System at a glance</h2>
-<div id="fig-block" class="quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-block-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="images/system_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: System block diagram"><img src="images/system_block_diagram.png" class="img-fluid figure-img"></a>
-</div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-block-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;1: System block diagram
-</figcaption>
-</figure>
-</div>
-<p>The MCU reads the keyboard and sends each letter to the FPGA over SPI. The FPGA runs the transformer and returns 27 scores, one per letter plus the end-of-word symbol. The MCU samples the next letter from those scores and writes it to the FPGA’s text buffer, which the VGA controller draws on the monitor.</p>
-</section>
 <section id="specifications" class="level2">
 <h2 class="anchored" data-anchor-id="specifications">Specifications</h2>
-<ul>
-<li>The VGA monitor displays text with no visible flicker.</li>
-<li>Letters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.</li>
-<li>At power-up, the MCU loads the model into the FPGA without user intervention.</li>
-<li>Pressing Enter generates a complete word that begins with the typed prefix and displays it on the next line. An empty prefix generates a word from scratch.</li>
-<li>The typed prefix and the generated letters are shown in different colors.</li>
-<li>There is no perceptible delay between pressing Enter and the word appearing.</li>
-<li>Each generated word ends when the model produces its end-of-word symbol or reaches the maximum word length, whichever comes first.</li>
-<li>Pressing Enter repeatedly with the same prefix produces different words.</li>
-<li>When the display is full, earlier words scroll off the top so that the newest word is visible.</li>
-<li>For a set of test prefixes, the output scores the FPGA computes match the reference model exactly, in simulation and on hardware.</li>
+<ul class="task-list">
+<li><label><input type="checkbox" checked="">The VGA monitor displays text with no visible flicker.</label></li>
+<li><label><input type="checkbox" checked="">Letters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.</label></li>
+<li><label><input type="checkbox" checked="">At power-up, the MCU loads the model into the FPGA without user intervention.</label></li>
+<li><label><input type="checkbox" checked="">Pressing Enter generates a complete word that begins with the typed prefix and displays it after the prefix. An empty prefix generates a word from scratch.</label></li>
+<li><label><input type="checkbox" checked="">The typed prefix and the generated letters are shown in different colors.</label></li>
+<li><label><input type="checkbox" checked="">There is no perceptible delay between pressing Enter and the word appearing.</label></li>
+<li><label><input type="checkbox" checked="">Each generated word ends when the model produces its end-of-word symbol or reaches the maximum word length, whichever comes first.</label></li>
+<li><label><input type="checkbox" checked="">Pressing Enter repeatedly with the same prefix produces different words.</label></li>
+<li><label><input type="checkbox" checked="">When the display is full, earlier words scroll off the top so that the newest word is visible.</label></li>
+<li><label><input type="checkbox" checked="">For a set of test prefixes, the output scores the FPGA computes match the reference model exactly, in simulation and on hardware.</label></li>
 </ul>
-<p>See <a href="./results.html">Results</a> for which specifications were met.</p>
+<p>The design meets all of these specifications. See <a href="./results.html">Results</a> for the measurements.</p>
 </section>
 <section id="explore-the-report" class="level2">
 <h2 class="anchored" data-anchor-id="explore-the-report">Explore the report</h2>
@@ -459,7 +438,8 @@ Figure&nbsp;1: System block diagram
   <a class="nav-card" href="./team.html">
     <i class="bi bi-journal-text"></i>
     <span class="nav-card-title">References</span>
-    <span class="nav-card-text">Team bios and sources</span>
+    <span class="nav-card-text">Team bios, acknowledgements and
+      sources</span>
   </a>
 </div>
 
@@ -901,38 +881,6 @@ Figure&nbsp;1: System block diagram
     </div>
   </div>
 </footer>
-<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
-(function() {
-  let previousOnload = window.onload;
-  window.onload = () => {
-    if (previousOnload) {
-      previousOnload();
-    }
-    lightboxQuarto.on('slide_before_load', (data) => {
-      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
-      const href = trigger.getAttribute('href');
-      if (href !== null) {
-        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
-        if (imgEl !== null) {
-          const srcAttr = imgEl.getAttribute("src");
-          if (srcAttr && srcAttr.startsWith("data:")) {
-            slideConfig.href = srcAttr;
-          }
-        }
-      } 
-    });
-  
-    lightboxQuarto.on('slide_after_load', (data) => {
-      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
-      if (window.Quarto?.typesetMath) {
-        window.Quarto.typesetMath(slideNode);
-      }
-    });
-  
-  };
-  
-})();
-          </script>
 
 
 
