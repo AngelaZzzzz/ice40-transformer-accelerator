@@ -62,9 +62,6 @@ module vecop
 
     state_t      state;
     logic        is_vec, is_vadd, go;
-    // Copy of is_vec for the tok_a and pos_a loads only, so their adders
-    // do not share is_vec's fanout; syn_preserve stops LSE merging the two
-    (* syn_preserve = 1 *) logic is_vec_a;
     logic [7:0]  i;           // element index, 0 .. C-1
     logic [7:0]  last_i;
     logic [2:0]  lane;
@@ -102,12 +99,9 @@ module vecop
     // VMUL: no datapath (see the header); done pulses without writes
     logic        skip;
 
-    always_ff @(posedge clk) begin
-        is_vec   <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
-                     instr.op == OP_VMUL  || instr.op == OP_VRELU);
-        is_vec_a <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
-                     instr.op == OP_VMUL  || instr.op == OP_VRELU);
-    end
+    always_ff @(posedge clk)
+        is_vec <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
+                   instr.op == OP_VMUL  || instr.op == OP_VRELU);
 
     // instr is stable from two cycles before start, so this registered
     // decode is valid whenever the unit uses it.
@@ -234,11 +228,12 @@ module vecop
 
             case (state)
                 S_IDLE: begin
-                    if (start && is_vec_a) begin
-                        tok_a <= instr.base + {6'b0, letter, 3'b000};
-                        pos_a <= instr.base
-                                 + {5'b0, 1'b1, 1'b0, pos, 3'b000};
-                    end
+                    // Loaded on every idle cycle, with no condition: nothing
+                    // reads tok_a or pos_a before S_E_ADDR, and instr, letter
+                    // and pos are stable from two cycles before start, so the
+                    // cycle that sees go loads the addresses EMBED uses.
+                    tok_a <= instr.base + {6'b0, letter, 3'b000};
+                    pos_a <= instr.base + {5'b0, 1'b1, 1'b0, pos, 3'b000};
                     if (go) begin
                         i       <= '0;
                         lane    <= '0;
