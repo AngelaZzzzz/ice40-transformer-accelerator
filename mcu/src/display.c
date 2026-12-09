@@ -7,7 +7,9 @@
 // typed and generated text. The hardware scroll register stays at 0 so the
 // header never moves: once the cursor is on the last row, a new line
 // shifts an MCU-side copy of the text rows up by one and rewrites them in
-// one WRITE_CHAR command.
+// one WRITE_CHAR command. That copy is also the record display_reopen reads
+// back: the word on the row above, with each letter's color. Rows that
+// scrolled off are gone, and the header rows are never touched.
 
 #include "display.h"
 
@@ -86,6 +88,27 @@ void display_backspace(void) {
     col--;
     text[row][col] = BLANK;
     fpga_write_chars(cell(row, col), &text[row][col], 1);
+}
+
+int display_reopen(char *letters, uint8_t *generated, int max) {
+    int len = COLS;
+
+    if (col != 0 || row == 0) {
+        return -1;
+    }
+    row--;
+    while (len > 0 && (text[row][len - 1] & 0x7Fu) == BLANK) {
+        len--;
+    }
+    if (len > max) {
+        len = max;
+    }
+    for (int i = 0; i < len; i++) {
+        letters[i] = (char) (text[row][i] & 0x7Fu);
+        generated[i] = (uint8_t) ((text[row][i] & GENERATED) != 0);
+    }
+    col = len;
+    return len;
 }
 
 void display_newline(void) {
