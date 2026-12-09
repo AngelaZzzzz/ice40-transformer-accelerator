@@ -61,6 +61,22 @@ static int percent(float p) {
     return (int) (100.0f * p + 0.5f);
 }
 
+// Appends " c nn" (the percentage with at least two digits, 0 to 100) to
+// line at len and returns the new length. The digits are written here
+// because the SEGGER runtime's printf printed %02d as "2d" on the board.
+static int append_entry(char *line, int len, int token, int pct) {
+    line[len++] = ' ';
+    line[len++] = token_char(token);
+    line[len++] = ' ';
+    if (pct >= 100) {
+        line[len++] = (char) ('0' + pct / 100);
+    }
+    line[len++] = (char) ('0' + (pct / 10) % 10);
+    line[len++] = (char) ('0' + pct % 10);
+    line[len] = '\0';
+    return len;
+}
+
 void sample_format(char line[SAMPLE_LINE_SIZE], const float prob[27],
                    uint8_t chosen) {
     int used[N_TOKENS] = {0};
@@ -75,7 +91,6 @@ void sample_format(char line[SAMPLE_LINE_SIZE], const float prob[27],
             }
         }
         used[best] = 1;
-        len += snprintf(line + len, (size_t) (SAMPLE_LINE_SIZE - len),
-                        " %c %02d", token_char(best), percent(prob[best]));
+        len = append_entry(line, len, best, percent(prob[best]));
     }
 }

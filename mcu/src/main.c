@@ -73,7 +73,7 @@ static void report_timing(uint32_t word_us, int typed, int generated) {
     generate_timing(&timing);
     if (timing.runs > 0) {
         mean_tenths = 10 * timing.total_us / timing.runs;
-    }
+    }                                                  
     printf("compute per letter: %lu runs, min %lu us, mean %lu.%lu us, "
            "max %lu us\n", (unsigned long) timing.runs,
            (unsigned long) timing.min_us,
