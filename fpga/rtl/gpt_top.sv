@@ -127,10 +127,14 @@ module gpt_top
         .lock(pll_lock)
     );
 
+    // The pixel-clock logic runs whenever the core is out of reset and is
+    // not reset when PLL lock drops: resetting it on every drop blanked the
+    // screen after each generated word. Its state recovers within a frame
+    // without a reset.
     synchronizer #(.WIDTH(1)) pix_rst_sync(
         .clk(pix_clk),
         .rst(1'b0),
-        .d(pll_lock & ~rst),
+        .d(~rst),
         .q(pix_run)
     );
 
