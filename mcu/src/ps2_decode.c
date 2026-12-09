@@ -11,6 +11,7 @@
 #define SC_RELEASE   0xF0
 #define SC_ENTER     0x5A
 #define SC_BACKSPACE 0x66
+#define SC_SPACE     0x29
 
 static const uint8_t letter_codes[26] = {
     0x1C, 0x32, 0x21, 0x23, 0x24, 0x2B, 0x34, 0x33, 0x43, 0x3B, 0x42, 0x4B,
@@ -93,6 +94,9 @@ char ps2_keys_code(ps2_keys_t *k, uint8_t code) {
     }
     if (code == SC_BACKSPACE) {
         return '\b';
+    }
+    if (code == SC_SPACE) {
+        return ' ';
     }
     for (int i = 0; i < 26; i++) {
         if (letter_codes[i] == code) {

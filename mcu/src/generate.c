@@ -9,6 +9,11 @@
 // GENERATE_INVALID for a prefix with characters outside a to z or more
 // than 15 letters, or max_out < 1.
 //
+// generate_one runs the same prefix and samples a single token: a letter
+// 0 to 25, or GENERATE_END (BOS) for the end of the word. It reruns the
+// whole prefix each time (about 0.36 ms per letter) rather than reuse the
+// KV cache, and refuses a prefix that already has 15 letters.
+//
 // generate_timing reports the FPGA compute time of each run in the last
 // call: from the end of the RUN frame to DONE, which leaves out about 1 us
 // between the run pulse and chip select rising.
@@ -45,15 +50,10 @@ void generate_timing(generate_timing_t *timing) {
     *timing = last_timing;
 }
 
-int generate(const char *prefix, char *out, int max_out) {
-    int16_t scores[N_SCORES];
+// Length of a valid prefix, or GENERATE_INVALID
+static int prefix_length(const char *prefix) {
     int length = 0;
-    int count = 0;
 
-    last_timing = (generate_timing_t) {0};
-    if (max_out < 1) {
-        return GENERATE_INVALID;
-    }
     while (prefix[length] != '\0') {
         if (prefix[length] < 'a' || prefix[length] > 'z' ||
             length == GENERATE_MAX_LETTERS) {
@@ -61,7 +61,12 @@ int generate(const char *prefix, char *out, int max_out) {
         }
         length++;
     }
+    return length;
+}
 
+// BOS at position 0, then the prefix letters at positions 1 to length;
+// returns 0, or GENERATE_TIMEOUT
+static int run_prefix(const char *prefix, int length) {
     if (!run_token(BOS, 0)) {
         return GENERATE_TIMEOUT;
     }
@@ -69,6 +74,45 @@ int generate(const char *prefix, char *out, int max_out) {
         if (!run_token((uint8_t) (prefix[i] - 'a'), (uint8_t) (i + 1))) {
             return GENERATE_TIMEOUT;
         }
+    }
+    return 0;
+}
+
+int generate_one(const char *prefix) {
+    int16_t scores[N_SCORES];
+    int length;
+    int status;
+
+    last_timing = (generate_timing_t) {0};
+    length = prefix_length(prefix);
+    if (length < 0 || length == GENERATE_MAX_LETTERS) {
+        return GENERATE_INVALID;
+    }
+    status = run_prefix(prefix, length);
+    if (status < 0) {
+        return status;
+    }
+    fpga_read_scores(scores);
+    return sample_next(scores);
+}
+
+int generate(const char *prefix, char *out, int max_out) {
+    int16_t scores[N_SCORES];
+    int length;
+    int status;
+    int count = 0;
+
+    last_timing = (generate_timing_t) {0};
+    if (max_out < 1) {
+        return GENERATE_INVALID;
+    }
+    length = prefix_length(prefix);
+    if (length < 0) {
+        return length;
+    }
+    status = run_prefix(prefix, length);
+    if (status < 0) {
+        return status;
     }
 
     while (length < GENERATE_MAX_LETTERS && count < max_out - 1) {

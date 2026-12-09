@@ -28,7 +28,7 @@
 #define GENERATED 0x80u
 
 static const char title[] = "iCE40 Transformer by A. Zheng & Z. Wood";
-static const char usage[] = "Type a prefix, Enter=complete, Bksp=edit";
+static const char usage[] = "Enter=name, Space=letter, Bksp=delete";
 
 static uint8_t text[TEXT_ROWS][COLS];   // cells of the text rows
 static int row;                         // text row of the cursor
