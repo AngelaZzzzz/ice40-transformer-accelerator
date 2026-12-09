@@ -26,8 +26,6 @@ website:
         text: Results
       - href: bom.qmd
         text: BOM (Bill of Materials)
-      - href: guides.qmd
-        text: Guides
       - href: team.qmd
         text: References
     right:

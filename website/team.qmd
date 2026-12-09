@@ -1,7 +1,42 @@
 ---
 title: "References"
-subtitle: "References, acknowledgements and team bios"
+subtitle: "Team bios and references"
 ---
+
+## Team
+
+::: {.bio}
+![](images/angela_zheng_headshot.jpg){fig-alt="Angela Zheng holding a model rocket at a desert launch site"}
+
+::: {.bio-text}
+### Angela Zheng
+
+I'm a junior Electrical Engineering major at Harvey Mudd College. I'm
+happiest working where hardware meets software: writing RTL, bringing
+up boards, and chasing down bugs on an oscilloscope. I've built a
+multicycle RISC-V processor, a sensor-laden ocean robot, and two
+high-power rockets (I'm L2 certified). Outside of the lab, I spend my
+time with my dog Charlie, my hens Becky and Becca, and my 42 (still
+unnamed) quails.
+:::
+:::
+
+::: {.bio}
+![](images/zach_wood_headshot.jpg){fig-alt="Zachary Wood"}
+
+::: {.bio-text}
+### Zachary Wood
+
+Zachary Wood is a junior computer science major at Harvey Mudd College.
+Their academic and career interests include computer engineering,
+particularly FPGA and digital circuit design and verification; computer
+architecture for CPUs and GPUs; and analog circuit design for sensors
+and mixed-signal ASICs. They are a member of the Harvey Mudd Analog
+Circuit Engineering (ACE) Lab, headed by Matthew Spencer, and the
+Harvey Mudd Sustainability and Network Design (SAND) Lab, headed by
+Arthi Padmanabhan.
+:::
+:::
 
 ## References
 
@@ -28,22 +63,3 @@ subtitle: "References, acknowledgements and team bios"
 9. viznut, "unscii" (public-domain bitmap font). <http://viznut.fi/unscii/>
 
 <!-- TODO: PS/2 protocol source; any other sources used -->
-
-## Acknowledgements
-
-<!-- TODO -->
-
-## Team
-
-### Angela Zheng
-
-<!-- TODO: bio and photo -->
-
-### Zachary Wood
-
-<!-- TODO: bio and photo -->
-
-::: {.callout-note}
-## To do
-PS/2 protocol reference, acknowledgements and bios.
-:::

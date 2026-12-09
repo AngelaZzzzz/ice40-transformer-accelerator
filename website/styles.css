@@ -1094,17 +1094,17 @@ pre {
 
 .nav-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
   margin: 1rem 0 0.5rem;
 }
 
 a.nav-card {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding: 1.1rem 1.2rem;
-  border-radius: 12px;
+  gap: 0.25rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 10px;
   border: 1px solid var(--az-border);
   background: var(--az-surface);
   box-shadow: var(--az-shadow);
@@ -1122,23 +1122,70 @@ a.nav-card:focus-visible {
 }
 
 .nav-card i {
-  font-size: 1.6rem;
+  font-size: 1.25rem;
+  line-height: 1;
   color: var(--az-primary);
 }
 
 .nav-card-title {
   font-family: "Space Grotesk", sans-serif;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
+  line-height: 1.25;
 }
 
 .nav-card-text {
-  font-size: 0.88rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
   color: var(--az-muted);
+}
+
+/* ---------- References: team bios ---------- */
+
+.bio {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  margin: 1.5rem 0;
+}
+
+.bio .quarto-figure,
+.bio figure,
+.bio p:has(img) {
+  margin: 0;
+}
+
+.bio img {
+  width: 150px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--az-border);
+  box-shadow: var(--az-shadow);
+}
+
+.bio-text h3 {
+  margin-top: 0;
+}
+
+.bio-text p:last-child {
+  margin-bottom: 0;
 }
 
 @media (max-width: 768px) {
   .media-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nav-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .bio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
   }
 }
