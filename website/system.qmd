@@ -16,7 +16,9 @@ command over SPI. The FPGA's sequencer steps through the model program
 on its execution units (MATVEC, VECOP, KVSTORE, RMSNORM, SOFTMAX) and
 raises DONE. The MCU reads the 27 scores back with READ_SCORES, samples
 the next letter, and writes it to the text buffer with WRITE_CHAR. The
-VGA text controller draws the buffer on the monitor.
+VGA text controller draws the buffer on the monitor. The instruction
+set, SPI commands and pin assignments are defined in the
+[interface specification](https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md).
 
 <!-- TODO: expand the data flow description if needed -->
 
@@ -32,7 +34,8 @@ enlarge.](images/system_schematic.png){#fig-schematic}
 The 270 Ω series resistors and the monitor's 75 Ω input termination
 form a divider that brings the 3.3 V FPGA outputs down to about 0.7 V,
 the full-scale level of an analog VGA color input. Pin assignments are
-listed in sections 7 and 8 of `docs/interface_spec.md`.
+listed in sections 7 and 8 of the
+[interface specification](https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md).
 
 ## Division of work
 

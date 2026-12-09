@@ -11,7 +11,18 @@ VGA text controller at 25.125 MHz, clocked by a PLL on the UPduino's
 12 MHz oscillator. An SPI slave and command decoder connect both to the
 MCU.
 
-<!-- TODO: block diagram of gpt_top (fpga/rtl/gpt_top.sv) -->
+![Block diagram of `gpt_top`, with the instance name above each block
+and the module name in its tab. The dashed vertical line separates the
+48 MHz core clock domain from the 25.125 MHz pixel clock domain. Click
+to enlarge.](images/gpt_top_block_diagram.png){#fig-gpt-top}
+
+The command decoder turns the seven SPI commands into memory writes, a
+run pulse for the sequencer, and reads of the SPRAM and the score
+buffer. The sequencer sends each instruction to all five execution
+units with a one-cycle start pulse, and only the unit that owns the
+opcode acts on it. The units share the SPRAM, the vector registers, the
+score buffer and lane 0 without multiplexers: each unit drives its
+outputs to 0 while it is idle, and `gpt_top` ORs them together.
 
 ## The model
 
@@ -69,12 +80,71 @@ lane accumulates in 32 bits; the longest sum, 256 terms, fits easily. A
 requantizer rounds, shifts and saturates the results back to 16 bits.
 The RMSNorm and softmax units borrow lane 0 for their multiplies.
 
-<!-- TODO: requantizer details, lane-0 sharing -->
+Each lane multiplies inside its sysDSP block, with the block's input
+and product registers enabled, and accumulates in a 32-bit adder built
+from logic cells. A term reaches the accumulator three cycles after its
+operands enter the lane. The engine issues one column per cycle, so a
+matrix with R rows and C columns takes (R/8) × C cycles, plus 8 cycles
+between row groups and about 20 cycles to fill and drain the pipeline.
+
+When a row group finishes, its eight sums pass one per cycle through a
+single requantizer, during the 8-cycle pause before the next group
+starts. The requantizer has four stages:
+
+1. register the sum and decode the rounding constant 2^(s−1)^ from the
+   shift s;
+2. add the rounding constant in 33 bits, so the add can't overflow;
+3. shift right arithmetically by s;
+4. saturate to 16 bits, or to 8 bits for the keys and values that go
+   into the cache.
+
+Results go to the vector registers, or to the score buffer for the
+output layer.
+
+RMSNorm and softmax each need one multiplier, and all eight DSP blocks
+belong to the lanes, so those two units borrow lane 0. While a unit
+asserts its request signal, lane 0 takes its operands and its enable
+and clear controls from that unit in place of the engine, and the unit
+reads the product from the lane's accumulator three cycles later. The
+program never runs a matrix-vector product during a borrow.
 
 ### Element-wise unit (vecop) and KV store
 
-<!-- TODO: EMBED, VADD, VMUL, VRELU; how kv_store writes K and V rows
-into the SPRAM cache -->
+The element-wise unit runs the three instructions that work on one
+element at a time.
+
+- **EMBED** adds the letter embedding and the position embedding. For
+  each of the 8 SPRAM words of a 64-element embedding, it reads the
+  letter word and the position word, then adds the two bytes in each
+  lane, shifts the sum left to the activation scale, saturates it to 16
+  bits and writes it, one lane per cycle. Each word takes 11 cycles.
+- **VADD** adds one vector into another with saturation. The program
+  uses it for the two residual connections in each layer.
+- **VRELU** replaces negative elements with 0.
+
+VADD and VRELU read one element per cycle and write it three cycles
+later, so a C-element vector takes about C + 4 cycles. VMUL is defined
+in the instruction set, but the program doesn't use it and the device
+has no LUTs to spare, so the unit finishes a VMUL without writing
+anything.
+
+Attention needs the keys and values of every earlier letter. The
+processor doesn't recompute them: after each letter, the KV store
+copies the low byte of that letter's 64 key elements and 64 value
+elements from the vector registers into a cache in SPRAM, in the same
+layout as a weight matrix. The attention scores and the weighted sum of
+the values are then ordinary matrix-vector products against the cache.
+
+| | Matrix the cache holds, per head | Writes per KVSTORE |
+|---|---|---|
+| Keys | 16 positions × 16 channels | 64 single-byte writes |
+| Values | 16 channels × 16 positions | 8 full-word writes |
+
+A new key is one row of its matrix, spread over 16 words, so the unit
+writes one byte at a time with a byte mask that leaves the other
+positions untouched. A new value is one column, which is 8 channels per
+word, so the unit collects 8 bytes and writes the whole word. Either
+form takes about 66 cycles.
 
 ### RMSNorm and softmax
 
@@ -83,7 +153,34 @@ They use 256-entry lookup tables with power-of-two scaling in place of
 square roots, exponentials and division. Against floating point, this
 costs only 0.002 nats of validation loss.
 
-<!-- TODO: steps of each unit, cycle counts -->
+RMSNorm reads its input vector twice and takes about 2C + 16 cycles,
+144 for the 64-element vectors in the program:
+
+1. **Sum:** square each element on lane 0, after a right shift that
+   keeps the sum within 32 bits, and accumulate.
+2. **Normalize:** divide the sum by 64 for the mean square, find its
+   leading one, and use the parity of that bit position and the 7 bits
+   below it to look up the reciprocal square root (5 cycles).
+3. **Output:** multiply each element by the table value on lane 0,
+   shift right with rounding, saturate and write.
+
+Softmax works in place on the 16 attention scores of one head. It reads
+them three times and stores none of them, in about 3C + 20 cycles, 68
+for C = 16:
+
+1. **Maximum:** find the largest score among the positions up to the
+   current letter.
+2. **Exponentials:** look up exp of each score's distance below the
+   maximum and add the results. The table holds 32767 · e^−j/16^.
+3. **Reciprocal:** find the leading one of the sum and use the 8 bits
+   below it to look up the reciprocal (4 cycles).
+4. **Output:** look up each exponential again, multiply it by the
+   reciprocal on lane 0, round, clamp and write. Positions after the
+   current letter get 0.
+
+In both units a pipeline stage holds one small step, such as a
+compare, a table read or part of a shift, so that each fits in the
+20.8 ns clock period.
 
 ## Memories
 
@@ -118,14 +215,3 @@ the requantizer and duplicated a high-fanout enable signal, it met
 48 MHz with no setup or hold violations (about 0.04 ns of slack).
 
 <!-- TODO: timing of the complete design from the Radiant report -->
-
-## Verification
-
-<!-- TODO: testbench approach (self-checking, bit-exact against the Python
-model) and a table of testbenches -->
-
-::: {.callout-note}
-## To do
-gpt_top block diagram, vecop and KV store, RMSNorm and softmax details,
-complete-design timing and the verification section.
-:::

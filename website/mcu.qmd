@@ -8,8 +8,8 @@ subtitle: "Firmware on the STM32L432KC"
 The MCU runs at 80 MHz. It stores the model's weights and program in
 flash, loads them into the FPGA at power-up, reads the keyboard,
 samples each generated letter and manages the text on the screen.
-`main.c` selects one of four modes: the application, an SPI test, a
-PS/2 test and the hardware bring-up test.
+`main.c` selects one of two modes at compile time: the application or
+the hardware bring-up test.
 
 | File | Purpose |
 |---|---|
@@ -35,7 +35,24 @@ An EXTI interrupt fires on each falling edge of the keyboard clock and
 reads one data bit; TIM2, free-running at 1 MHz, timestamps the edges.
 Decoded keys go into a ring buffer that the main loop reads.
 
-<!-- TODO: frame and scan code decoding -->
+A PS/2 frame is 11 bits: a start bit of 0, 8 data bits with the least
+significant bit first, an odd parity bit and a stop bit of 1. The
+decoder shifts in one bit per interrupt and checks all three framing
+bits when the eleventh arrives. A frame that fails a check is dropped
+and counted. If more than 2 ms pass between two edges, the decoder
+discards the partial frame, so a glitch on the clock line can't leave
+it out of step with the keyboard.
+
+Each good frame carries one byte of scan code set 2. The decoder maps
+the 26 letter codes, Enter and Backspace to characters and ignores
+every other key. Two prefix bytes change the meaning of the byte that
+follows: 0xF0 marks a key release, and 0xE0 marks an extended key such
+as an arrow, which the decoder skips. The decoder also remembers which
+keys are down, so a held key produces one character and the keyboard's
+auto-repeat is ignored.
+
+The frame and scan code logic is in `ps2_decode.c`, which touches no
+hardware, so the same code runs in a test on a PC.
 
 ## Generation and sampling
 
@@ -44,20 +61,13 @@ then repeatedly reads the 27 scores, applies softmax in floating point
 and samples the next letter using the hardware RNG. It stops at the
 end-of-word symbol or the maximum word length of 15 letters.
 
-<!-- TODO: temperature -->
-
 ## VGA text output
 
-`display.c` keeps a cursor on the 40 × 15 grid, writes typed letters in
-white and generated letters in green, and when the screen is full
-scrolls by clearing the top row and moving the FPGA's scroll register,
-so the text buffer is used as a ring.
-
-## Testing
-
-<!-- TODO: host-side tests in mcu/test and the bring-up mode -->
-
-::: {.callout-note}
-## To do
-PS/2 decoding, sampling temperature and testing.
-:::
+`display.c` keeps a cursor on the 40 × 15 grid. The top two rows are a
+fixed header with the title and the instructions, and the 13 rows below
+hold the text. Typed letters are written in white, and on Enter the
+generated letters follow the prefix on the same line in green.
+Backspace erases the last typed letter. When the text reaches the
+bottom row, the MCU shifts its own copy of the 13 text rows up by one
+and rewrites them with a single WRITE_CHAR command. The FPGA's scroll
+register stays at 0, so the header never moves.
