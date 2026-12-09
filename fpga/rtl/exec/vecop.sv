@@ -62,6 +62,9 @@ module vecop
 
     state_t      state;
     logic        is_vec, is_vadd, go;
+    // Copy of is_vec for the tok_a and pos_a loads only, so their adders
+    // do not share is_vec's fanout; syn_preserve stops LSE merging the two
+    (* syn_preserve = 1 *) logic is_vec_a;
     logic [7:0]  i;           // element index, 0 .. C-1
     logic [7:0]  last_i;
     logic [2:0]  lane;
@@ -99,9 +102,12 @@ module vecop
     // VMUL: no datapath (see the header); done pulses without writes
     logic        skip;
 
-    always_ff @(posedge clk)
-        is_vec <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
-                   instr.op == OP_VMUL  || instr.op == OP_VRELU);
+    always_ff @(posedge clk) begin
+        is_vec   <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
+                     instr.op == OP_VMUL  || instr.op == OP_VRELU);
+        is_vec_a <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
+                     instr.op == OP_VMUL  || instr.op == OP_VRELU);
+    end
 
     // instr is stable from two cycles before start, so this registered
     // decode is valid whenever the unit uses it.
@@ -227,7 +233,12 @@ module vecop
             end
 
             case (state)
-                S_IDLE:
+                S_IDLE: begin
+                    if (start && is_vec_a) begin
+                        tok_a <= instr.base + {6'b0, letter, 3'b000};
+                        pos_a <= instr.base
+                                 + {5'b0, 1'b1, 1'b0, pos, 3'b000};
+                    end
                     if (go) begin
                         i       <= '0;
                         lane    <= '0;
@@ -235,9 +246,6 @@ module vecop
                         sh_q    <= instr.shift;
                         hi_q    <= embed_hi(instr.shift);
                         lo_q    <= embed_lo(instr.shift);
-                        tok_a   <= instr.base + {6'b0, letter, 3'b000};
-                        pos_a   <= instr.base
-                                   + {5'b0, 1'b1, 1'b0, pos, 3'b000};
                         case (instr.op)
                             OP_EMBED: begin
                                 state <= S_E_ADDR;
@@ -246,6 +254,7 @@ module vecop
                             default:  state <= S_STREAM;
                         endcase
                     end
+                end
 
                 // EMBED. S_E_ADDR takes the address from tok_a, so no adder
                 // on instr.base feeds the SPRAM address mux.

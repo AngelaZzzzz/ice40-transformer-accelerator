@@ -96,36 +96,43 @@ module matvec_engine
     assign go  = start && is_mv;
     assign alt = instr.flags[F_ALT];
 
-    // Issue: one column per cycle, GAP idle cycles between groups
-    assign last_col = (col == {instr.cols_m1, 3'b111});
+    // Issue: one column per cycle, GAP idle cycles between groups.
+    // last_col = (col == {cols_m1, 3'b111}), registered: it is computed
+    // one cycle early, as (col == {cols_m1, 3'b110}) when col advances, and
+    // cleared whenever col returns to 0 (never the last column), so no
+    // compare on col sits in front of its loads.
     assign last_grp = (grp == instr.rows_m1);
 
     always_ff @(posedge clk)
         if (rst) begin
-            issuing <= 1'b0;
-            col     <= '0;
-            grp     <= '0;
-            ptr     <= '0;
-            ra_ptr  <= '0;
-            gap     <= '0;
+            issuing  <= 1'b0;
+            col      <= '0;
+            last_col <= 1'b0;
+            grp      <= '0;
+            ptr      <= '0;
+            ra_ptr   <= '0;
+            gap      <= '0;
         end else if (go) begin
-            issuing <= 1'b1;
-            col     <= '0;
-            grp     <= '0;
-            ptr     <= instr.base;
-            ra_ptr  <= {instr.src, 3'b000};
-            gap     <= '0;
+            issuing  <= 1'b1;
+            col      <= '0;
+            last_col <= 1'b0;
+            grp      <= '0;
+            ptr      <= instr.base;
+            ra_ptr   <= {instr.src, 3'b000};
+            gap      <= '0;
         end else if (issuing) begin
             ptr <= ptr + 14'd1;
             if (last_col) begin
-                col    <= '0;
-                ra_ptr <= {instr.src, 3'b000};
-                grp    <= grp + 5'd1;
-                issuing <= 1'b0;
+                col      <= '0;
+                last_col <= 1'b0;
+                ra_ptr   <= {instr.src, 3'b000};
+                grp      <= grp + 5'd1;
+                issuing  <= 1'b0;
                 if (!last_grp) gap <= 4'(GAP);
             end else begin
-                col    <= col + 8'd1;
-                ra_ptr <= ra_ptr + 10'd1;
+                col      <= col + 8'd1;
+                last_col <= (col == {instr.cols_m1, 3'b110});
+                ra_ptr   <= ra_ptr + 10'd1;
             end
         end else if (gap != '0) begin
             gap <= gap - 4'd1;
