@@ -7,9 +7,11 @@
 // fpga_write_chars and fpga_scroll are replaced by a 1,024-cell buffer
 // and a scroll register that behave as interface spec sections 7 and 8
 // describe (auto-increment cell index, scroll 0 to 14). The screen is
-// rebuilt from them the way text_renderer shows it, and compared with
-// a simple terminal model: a list of lines of which the last 15 are on
-// the screen, each cell's character and color (white or green).
+// rebuilt from them the way text_renderer shows it and compared with the
+// expected layout (interface spec section 9): the title on row 0, the
+// instructions on row 1, and on rows 2 to 14 the last 13 lines of a
+// simple terminal model, each cell's character and color (white or
+// green). The scroll register must stay 0.
 
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +21,8 @@
 
 #define COLS 40
 #define ROWS 15
+#define HEADER_ROWS 2
+#define TEXT_ROWS (ROWS - HEADER_ROWS)
 #define CELLS 1024
 #define MAX_LINES 2000
 
@@ -53,6 +57,9 @@ void fpga_scroll(uint8_t offset) {
 // ---------------------------------------------------------------------------
 // Terminal model
 // ---------------------------------------------------------------------------
+
+static const char title[] = "iCE40 Transformer by A. Zheng & Z. Wood";
+static const char usage[] = "Type a prefix, Enter=complete, Bksp=edit";
 
 static char line_ch[MAX_LINES][COLS];
 static char line_gen[MAX_LINES][COLS];
@@ -114,64 +121,77 @@ static void backspace_both(void) {
 // Checks
 // ---------------------------------------------------------------------------
 
-// Compare the rendered screen with the last ROWS lines of the model
-static void check_screen(const char *what) {
-    int first = (n_lines > ROWS) ? n_lines - ROWS : 0;
+static int check_cell(const char *what, int r, int c, char exp_ch,
+                      int exp_gen) {
+    uint8_t b = text_buf[((r + scroll_reg) % ROWS) * COLS + c];
+    char ch = (char) (b & 0x7F);
+    int gen = (b >> 7) & 1;
 
-    for (int r = 0; r < ROWS; r++) {
+    // 0x00 and 0x20 both render blank; a blank's color is unseen
+    if (ch == 0) {
+        ch = ' ';
+    }
+    if (ch != exp_ch || (ch != ' ' && gen != exp_gen)) {
+        errors++;
+        if (errors <= 20) {
+            printf("FAILED: %s: screen (%d,%d) is '%c' %s, "
+                   "expected '%c' %s\n", what, r, c, ch,
+                   gen ? "green" : "white", exp_ch,
+                   exp_gen ? "green" : "white");
+        }
+        return 0;
+    }
+    return 1;
+}
+
+static char header_char(const char *line, int c) {
+    return (c < (int) strlen(line)) ? line[c] : ' ';
+}
+
+// Compare the rendered screen with the header lines and the last
+// TEXT_ROWS lines of the model
+static void check_screen(const char *what) {
+    int first = (n_lines > TEXT_ROWS) ? n_lines - TEXT_ROWS : 0;
+
+    if (scroll_reg != 0) {
+        errors++;
+        printf("FAILED: %s: scroll %u\n", what, (unsigned) scroll_reg);
+    }
+    for (int c = 0; c < COLS; c++) {
+        if (!check_cell(what, 0, c, header_char(title, c), 0) ||
+            !check_cell(what, 1, c, header_char(usage, c), 0)) {
+            return;
+        }
+    }
+    for (int r = 0; r < TEXT_ROWS; r++) {
         int line = first + r;
-        int memrow = (r + scroll_reg) % ROWS;
         for (int c = 0; c < COLS; c++) {
-            uint8_t b = text_buf[memrow * COLS + c];
-            char ch = (char) (b & 0x7F);
-            int gen = (b >> 7) & 1;
-            char exp_ch = ' ';
-            int exp_gen = 0;
-            if (line < n_lines) {
-                exp_ch = line_ch[line][c];
-                exp_gen = line_gen[line][c];
-            }
-            // 0x00 and 0x20 both render blank; a blank's color is unseen
-            if (ch == 0) {
-                ch = ' ';
-            }
-            if (ch != exp_ch || (ch != ' ' && gen != exp_gen)) {
-                errors++;
-                if (errors <= 20) {
-                    printf("FAILED: %s: screen (%d,%d) is '%c' %s, "
-                           "expected '%c' %s\n", what, r, c, ch,
-                           gen ? "green" : "white", exp_ch,
-                           exp_gen ? "green" : "white");
-                }
+            char exp_ch = (line < n_lines) ? line_ch[line][c] : ' ';
+            int exp_gen = (line < n_lines) ? line_gen[line][c] : 0;
+            if (!check_cell(what, HEADER_ROWS + r, c, exp_ch, exp_gen)) {
                 return;
             }
         }
     }
 }
 
-// The app's Enter sequence (main.c): prefix + generated word, new input
-// line with the prefix again
-static void enter(const char *prefix, const char *word) {
-    newline_both();
-    puts_both(prefix, 0);
+// The app's Enter sequence (main.c): the generated word in green after
+// the typed prefix on the same line, then a new, empty input line
+static void enter(const char *word) {
     puts_both(word, 1);
     newline_both();
-    puts_both(prefix, 0);
 }
 
 int main(void) {
     char text[COLS + 1];
 
-    // Power-up contents are replaced by a blank screen at scroll 0
+    // Power-up contents are replaced by the header and a blank
+    // screen at scroll 0
     memset(text_buf, 'x', sizeof text_buf);
     scroll_reg = 7;
     display_init();
     model_reset();
     check_screen("init");
-    if (scroll_reg != 0) {
-        errors++;
-        printf("FAILED: scroll %u after init\n", (unsigned) scroll_reg);
-    }
 
     // Typing and backspace
     puts_both("emx", 0);
@@ -184,31 +204,30 @@ int main(void) {
     check_screen("backspace at column 0");
     puts_both("em", 0);
 
-    // Enter: "emily" with "ily" green, then a new "em" line
-    enter("em", "ily");
+    // Enter: "emily" with "ily" green on the typed line, then an empty
+    // input line
+    enter("ily");
     check_screen("enter");
-    for (int i = 0; i < 2; i++) {
-        backspace_both();
-    }
     puts_both("ja", 0);
-    enter("ja", "xon");
-    enter("ja", "");            // empty generated word
-    enter("", "zoey");          // empty prefix
+    enter("xon");
+    puts_both("ja", 0);
+    enter("");                  // empty generated word
+    enter("zoey");              // empty prefix
     check_screen("enters");
 
-    // Fill past the bottom: the screen scrolls one row per line, many
-    // times round the 15-row buffer
+    // Fill past the bottom: the text rows scroll one row per line, many
+    // times, while the header stays
     for (int i = 0; i < 1000; i++) {
         snprintf(text, sizeof text, "line %d", i);
-        newline_both();
         puts_both(text, i & 1);
+        newline_both();
         check_screen("scrolling");
     }
-    enter("kri", "sten");
+    puts_both("kri", 0);
+    enter("sten");
     check_screen("enter after scrolling");
 
     // A line longer than 40 cells wraps onto the next row
-    newline_both();
     for (int i = 0; i < 95; i++) {
         putc_both((char) ('a' + i % 26), i >= 50);
     }

@@ -112,14 +112,13 @@ static void app(void) {
                 printf("generate failed: %d\n", count);
                 count = 0;
             }
-            display_newline();
-            put_letters(prefix, length, 0);
             put_letters(word, count, 1);
 #ifdef TIMING_REPORT
             report_timing(timing_elapsed_us(start), length, count);
 #endif
             display_newline();
-            put_letters(prefix, length, 0);
+            length = 0;
+            prefix[0] = '\0';
         }
     }
 }

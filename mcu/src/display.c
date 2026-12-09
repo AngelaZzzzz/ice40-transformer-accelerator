@@ -1,49 +1,66 @@
 // display.c
 // VGA text display control through the FPGA text buffer
 //
-// Interface spec sections 8 and 9. The screen is 40 x 15 cells; screen
-// row r shows text-buffer row (r + scroll) mod 15, and a cell byte is
-// {color, char[6:0]} with color 1 = generated (green). The cursor moves
-// down one screen row per line; once it is on the last row, a new line
-// clears the memory row at the top of the screen and advances scroll,
-// so that row reappears, empty, at the bottom.
+// Interface spec sections 8 and 9. The screen is 40 x 15 cells; a cell
+// byte is {color, char[6:0]} with color 1 = generated (green). Rows 0 and
+// 1 are the header, the title and the instructions; rows 2 to 14 hold the
+// typed and generated text. The hardware scroll register stays at 0 so the
+// header never moves: once the cursor is on the last row, a new line
+// shifts an MCU-side copy of the text rows up by one and rewrites them in
+// one WRITE_CHAR command.
 
 #include "display.h"
 
 #include <stdint.h>
+#include <string.h>
 
 #include "fpga.h"
 
 #define COLS 40
 #define ROWS 15
+#define HEADER_ROWS 2
+#define TEXT_ROWS (ROWS - HEADER_ROWS)
+#define TITLE_ROW 0
+#define USAGE_ROW 1
 #define BLANK ((uint8_t) ' ')
 #define GENERATED 0x80u
 
-static int row;         // screen row of the cursor, 0 to ROWS - 1
-static int col;         // cursor column, 0 to COLS
-static uint8_t scroll;  // memory row shown on screen row 0
+static const char title[] = "iCE40 Transformer by A. Zheng & Z. Wood";
+static const char usage[] = "Type a prefix, Enter=complete, Bksp=edit";
 
-// Text-buffer cell of screen row r (r = ROWS is the row after the last),
-// column c
+static uint8_t text[TEXT_ROWS][COLS];   // cells of the text rows
+static int row;                         // text row of the cursor
+static int col;                         // cursor column, 0 to COLS
+
+// Text-buffer cell of text row r, column c
 static uint16_t cell(int r, int c) {
-    return (uint16_t) (((r + scroll) % ROWS) * COLS + c);
+    return (uint16_t) ((HEADER_ROWS + r) * COLS + c);
 }
 
-static void clear_row(int r) {
-    uint8_t blanks[COLS];
+// Header row in white, clipped or padded to COLS cells
+static void write_header(int screen_row, const char *line) {
+    uint8_t cells[COLS];
+    int i = 0;
 
-    for (int i = 0; i < COLS; i++) {
-        blanks[i] = BLANK;
+    for (; i < COLS && line[i] != '\0'; i++) {
+        cells[i] = (uint8_t) ((uint8_t) line[i] & 0x7Fu);
     }
-    fpga_write_chars(cell(r, 0), blanks, COLS);
+    for (; i < COLS; i++) {
+        cells[i] = BLANK;
+    }
+    fpga_write_chars((uint16_t) (screen_row * COLS), cells, COLS);
+}
+
+static void write_text_rows(void) {
+    fpga_write_chars(cell(0, 0), &text[0][0], TEXT_ROWS * COLS);
 }
 
 void display_init(void) {
-    scroll = 0;
-    fpga_scroll(scroll);
-    for (int r = 0; r < ROWS; r++) {
-        clear_row(r);
-    }
+    fpga_scroll(0);
+    memset(text, BLANK, sizeof text);
+    write_header(TITLE_ROW, title);
+    write_header(USAGE_ROW, usage);
+    write_text_rows();
     row = 0;
     col = 0;
 }
@@ -57,27 +74,27 @@ void display_putc(char c, int generated) {
     if (col == COLS) {
         display_newline();
     }
+    text[row][col] = b;
     fpga_write_chars(cell(row, col), &b, 1);
     col++;
 }
 
 void display_backspace(void) {
-    uint8_t b = BLANK;
-
     if (col == 0) {
         return;
     }
     col--;
-    fpga_write_chars(cell(row, col), &b, 1);
+    text[row][col] = BLANK;
+    fpga_write_chars(cell(row, col), &text[row][col], 1);
 }
 
 void display_newline(void) {
-    clear_row(row + 1);
-    if (row < ROWS - 1) {
+    if (row < TEXT_ROWS - 1) {
         row++;
     } else {
-        scroll = (uint8_t) ((scroll + 1) % ROWS);
-        fpga_scroll(scroll);
+        memmove(text[0], text[1], (TEXT_ROWS - 1) * COLS);
+        memset(text[TEXT_ROWS - 1], BLANK, COLS);
+        write_text_rows();
     }
     col = 0;
 }
