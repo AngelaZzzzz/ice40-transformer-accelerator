@@ -1,10 +1,12 @@
 // sample_test.c
-// Host-side test of sample_index. Build and run from the repository root:
+// Host-side test of sample_index and sample_format. Build and run from
+// the repository root:
 //   gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/sample_test.c
 //       mcu/src/sample.c -lm -o sample_test && ./sample_test
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "sample.h"
 
@@ -42,7 +44,9 @@ static void histogram(const int16_t scores[N_TOKENS], float temperature,
     }
     for (int k = 0; k < GRID; k++) {
         float u = ((float) k + 0.5f) / GRID;
-        freq[sample_index(scores, u, temperature, LOGIT_FRAC)] += 1.0 / GRID;
+        uint8_t token = sample_index(scores, u, temperature, LOGIT_FRAC,
+                                     NULL);
+        freq[token] += 1.0 / GRID;
     }
 }
 
@@ -80,6 +84,44 @@ static void check_softmax(const int16_t scores[N_TOKENS], float temperature,
     check(worst <= TOLERANCE, msg);
 }
 
+// The probabilities sample_index returns must match the reference softmax,
+// and asking for them must not change the token picked
+static void check_probs(const int16_t scores[N_TOKENS], float temperature,
+                        const char *msg) {
+    float prob[N_TOKENS];
+    double p[N_TOKENS];
+    int ok = 1;
+
+    softmax(scores, temperature, p);
+    for (int k = 0; k < 1000; k++) {
+        float u = (k + 0.5f) / 1000.0f;
+        ok &= sample_index(scores, u, temperature, LOGIT_FRAC, prob) ==
+              sample_index(scores, u, temperature, LOGIT_FRAC, NULL);
+    }
+    for (int i = 0; i < N_TOKENS; i++) {
+        ok &= fabs(prob[i] - p[i]) < 1e-5;
+    }
+    check(ok, msg);
+}
+
+static void check_line(const float prob[N_TOKENS], uint8_t chosen,
+                       const char *expected, const char *msg) {
+    char line[SAMPLE_LINE_SIZE];
+
+    sample_format(line, prob, chosen);
+    if (strcmp(line, expected) != 0 || strlen(line) > 40) {
+        errors++;
+        printf("FAILED: %s: got \"%s\", expected \"%s\"\n", msg, line,
+               expected);
+    }
+}
+
+static void zero(float prob[N_TOKENS]) {
+    for (int i = 0; i < N_TOKENS; i++) {
+        prob[i] = 0.0f;
+    }
+}
+
 int main(void) {
     int16_t scores[N_TOKENS];
     double freq[N_TOKENS];
@@ -87,17 +129,17 @@ int main(void) {
     int ok;
 
     fill(scores, 0);
-    check(sample_index(scores, 0.0f, 1.0f, LOGIT_FRAC) == 0,
+    check(sample_index(scores, 0.0f, 1.0f, LOGIT_FRAC, NULL) == 0,
           "u = 0 selects the first token");
-    check(sample_index(scores, 0.9999999f, 1.0f, LOGIT_FRAC) == 26,
+    check(sample_index(scores, 0.9999999f, 1.0f, LOGIT_FRAC, NULL) == 26,
           "u near 1 selects the last token");
 
     ok = 1;
     for (int i = 0; i < N_TOKENS; i++) {
         float lo = (float) i / N_TOKENS + 1e-4f;
         float hi = (float) (i + 1) / N_TOKENS - 1e-4f;
-        ok &= sample_index(scores, lo, 1.0f, LOGIT_FRAC) == i;
-        ok &= sample_index(scores, hi, 1.0f, LOGIT_FRAC) == i;
+        ok &= sample_index(scores, lo, 1.0f, LOGIT_FRAC, NULL) == i;
+        ok &= sample_index(scores, hi, 1.0f, LOGIT_FRAC, NULL) == i;
     }
     check(ok, "equal scores give equal-width intervals");
 
@@ -106,7 +148,7 @@ int main(void) {
     ok = 1;
     for (int k = 0; k < 1000; k++) {
         float u = (k + 0.5f) / 1000.0f;
-        ok &= sample_index(scores, u, 1.0f, LOGIT_FRAC) == 13;
+        ok &= sample_index(scores, u, 1.0f, LOGIT_FRAC, NULL) == 13;
     }
     check(ok, "a dominant score is always chosen");
 
@@ -130,6 +172,33 @@ int main(void) {
 
     check_softmax(model_scores, 1.0f, "histogram matches softmax, T = 1");
     check_softmax(model_scores, 0.5f, "histogram matches softmax, T = 0.5");
+
+    check_probs(model_scores, 0.5f, "probabilities match softmax, T = 0.5");
+    check_probs(model_scores, 1.0f, "probabilities match softmax, T = 1");
+
+    // sample_format: chosen token, then the top 5, highest first
+    float prob[N_TOKENS];
+    zero(prob);
+    prob[11] = 0.262f;          // l
+    prob[8]  = 0.258f;          // i
+    prob[4]  = 0.12f;           // e
+    prob[0]  = 0.08f;           // a
+    prob[24] = 0.07f;           // y
+    prob[26] = 0.05f;           // end of word
+    check_line(prob, 11, "l 26% | l 26 i 26 e 12 a 08 y 07",
+               "sampling line");
+    check_line(prob, 26, ". 5% | l 26 i 26 e 12 a 08 y 07",
+               "end of word chosen, shown as '.'");
+    zero(prob);
+    prob[26] = 0.6f;
+    prob[3]  = 0.2f;
+    prob[7]  = 0.2f;
+    check_line(prob, 26, ". 60% | . 60 d 20 h 20 a 00 b 00",
+               "end of word in the top 5; ties to the lower token");
+    zero(prob);
+    prob[25] = 1.0f;
+    check_line(prob, 25, "z 100% | z 100 a 00 b 00 c 00 d 00",
+               "100% fits 40 columns");
 
     if (errors == 0) {
         printf("PASSED\n");

@@ -21,5 +21,6 @@ typedef struct {
 int generate(const char *prefix, char *out, int max_out);
 int generate_one(const char *prefix);
 void generate_timing(generate_timing_t *timing);
+int generate_last_step(float prob[27]);
 
 #endif // GENERATE_H

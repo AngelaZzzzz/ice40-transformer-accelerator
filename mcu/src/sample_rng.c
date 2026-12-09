@@ -61,7 +61,8 @@ int sample_hw_rng(void) {
     return hw_rng;
 }
 
-uint8_t sample_next(const int16_t scores[27]) {
+uint8_t sample_next(const int16_t scores[27], float prob[27]) {
     float u = (float) (random32() >> 8) / 16777216.0f;
-    return sample_index(scores, u, SAMPLE_TEMPERATURE, model_logit_frac());
+    return sample_index(scores, u, SAMPLE_TEMPERATURE, model_logit_frac(),
+                        prob);
 }
