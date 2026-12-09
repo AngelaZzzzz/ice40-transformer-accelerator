@@ -62,7 +62,7 @@ void fpga_scroll(uint8_t offset) {
 // ---------------------------------------------------------------------------
 
 static const char title[] = "iCE40 Transformer by A. Zheng & Z. Wood";
-static const char usage[] = "Type a prefix, Enter=complete, Bksp=edit";
+static const char usage[] = "Enter=name, Space=letter, Bksp=delete";
 
 static char line_ch[MAX_LINES][COLS];
 static char line_gen[MAX_LINES][COLS];

@@ -111,7 +111,7 @@ Open `mcu/segger_project/E155_Final_Project.emProject`, build, and download to t
 
 | `MODE` | Purpose |
 |---|---|
-| `MODE_APP` (0, default) | The demo: type a prefix, press Enter to generate a name, Backspace to edit any letter on screen |
+| `MODE_APP` (0, default) | The demo: type a prefix, press Enter to generate a name or Space for one more letter, Backspace to edit any letter on screen |
 | `MODE_BRINGUP` (3) | Hardware bring-up: loads and verifies the weights, runs the output layer on the FPGA and compares the scores with the Python model (needs the bring-up bitstream) |
 
 The FPGA core clock the firmware expects is `FPGA_CLK_MHZ` in `mcu/src/fpga.h` (48 by default; 24 selects SPI divider 32, 2.5 MHz SCK). For a 24 MHz bitstream, add `FPGA_CLK_MHZ=24` to the project's Preprocessor Definitions option (Code, Preprocessor) in the configuration being built.
@@ -135,7 +135,7 @@ gcc -std=c99 -Wall -Wextra -I mcu/src mcu/test/display_test.c mcu/src/display.c 
 
 1. Power the UPduino and let it configure from flash.
 2. Start the MCU (power, or press its reset button). It loads the weights and program over SPI and reads the weights back, retrying every 100 ms for about 2 s. If they never match, it prints the failure on the debug console and stops; press the MCU reset once the FPGA is configured.
-3. Type a prefix on the PS/2 keyboard and press Enter. Backspace deletes the last letter, typed or generated, and at the start of an empty line reopens the word on the line above, so a finished name can be shortened and completed again from what remains.
+3. Type a prefix on the PS/2 keyboard and press Enter to complete the name, or Space to add one generated letter at a time (Enter then completes from there). Backspace deletes the last letter, typed or generated, and at the start of an empty line reopens the word on the line above, so a finished name can be shortened and completed again from what remains.
 
 The FPGA reset button does not clear the weights or the program, but reconfiguring the FPGA (power cycle or reprogramming) does: reset the MCU afterwards so it loads the model again.
 

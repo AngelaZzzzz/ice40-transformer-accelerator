@@ -77,8 +77,11 @@ static void report_timing(uint32_t word_us, int typed, int generated) {
 // alike, is the prefix the next Enter completes. Backspace removes its last
 // letter whatever the color; on an empty line it reopens the word on the
 // row above (display_reopen), whose letters and colors then become the
-// word. Each line holds one word, so the cursor line is always the last
-// one with text and the line after it is blank.
+// word. Space generates one letter from the word and appends it in green,
+// or, if the model ends the word, moves to a new line as Enter does; on a
+// line that already has 15 letters it does nothing. Each line holds one
+// word, so the cursor line is always the last one with text and the line
+// after it is blank.
 static void app(void) {
     char word[GENERATE_MAX_LETTERS + 1];
     uint8_t generated[GENERATE_MAX_LETTERS];
@@ -116,6 +119,23 @@ static void app(void) {
                 if (n >= 0) {
                     length = n;
                     word[length] = '\0';
+                }
+            }
+        } else if (key == ' ') {
+            if (length < GENERATE_MAX_LETTERS) {
+                int token = generate_one(word);
+                if (token < 0) {
+                    printf("generate failed: %d\n", token);
+                } else if (token == GENERATE_END) {
+                    display_newline();
+                    length = 0;
+                    word[0] = '\0';
+                } else {
+                    char letter = (char) ('a' + token);
+                    generated[length] = 1;
+                    word[length++] = letter;
+                    word[length] = '\0';
+                    display_putc(letter, 1);
                 }
             }
         } else if (key == '\n') {

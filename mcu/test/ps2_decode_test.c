@@ -106,7 +106,9 @@ int main(void) {
     release(0x5A);
     press(0x66);
     release(0x66);
-    check(typed_is("\n\b"), "Enter and Backspace");
+    press(0x29);
+    release(0x29);
+    check(typed_is("\n\b "), "Enter, Backspace and Space");
 
     reset();
     press(0x1C);
