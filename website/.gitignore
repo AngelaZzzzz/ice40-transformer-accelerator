@@ -1,4 +1,4 @@
 /.quarto/
 /_site/
 **/*.quarto_ipynb
-website/images/*.mp4
+images/*.mp4

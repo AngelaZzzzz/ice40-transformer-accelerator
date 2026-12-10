@@ -1,0 +1,485 @@
+<HTML>
+<HEAD>
+<TITLE>Map Report</TITLE>
+<link href="" rel="stylesheet" type="text/css" media="screen"/>
+<link href="" rel="stylesheet" type="text/css" media="print"/>
+<style type="text/css">
+#toc {
+  position: fixed;
+  right: 2px;
+  top: 2px;
+  padding: 2px 5px 2px 5px;
+  background-color:rgba(210,210,210,0.1);
+  border-style: solid;
+  border-color: rgba(192,192,192,0.8);
+  border-width:1px;
+}
+#toc_list {
+  display: none;
+  }
+</style>
+
+<script type="text/javascript">
+<!--
+function showTocList() {
+var a = document.getElementById("toc_list");
+a.style.display = "block";
+}
+
+function hideTocList() {
+var a = document.getElementById("toc_list");
+if (a)
+    a.style.display = "none";
+}
+
+//-->
+</script>
+
+</HEAD>
+
+<BODY>
+
+<DIV id="content" onclick="hideTocList()"><PRE>
+<A name="Mrp"></A>                         Lattice Mapping Report File
+
+Design:  gpt_top
+Family:  iCE40UP
+Device:  iCE40UP5K
+Package: SG48
+Performance Grade:  High-Performance_1.2V
+
+Mapper:    version Radiant Software (64-bit) 2026.1.0.37.0
+Mapped on: Thu Dec 10 00:19:44 2026
+
+<A name="mrp_di"></A><B><U><big>Design Information</big></U></B>
+
+Command line:   map -pdc C:/Users/angzheng/Desktop/ice40-transformer-accelerator
+     /fpga/syn/gpt_top/build/demo_48mhz/gpt_top.pdc -i gpt_top_impl_1_syn.udb -o
+     gpt_top_impl_1_map.udb -mp gpt_top_impl_1.mrp -hierrpt -gui -msgset C:/User
+     s/angzheng/Desktop/ice40-transformer-accelerator/fpga/syn/gpt_top/build/dem
+     o_48mhz/promote.xml
+
+<A name="mrp_ds"></A><B><U><big>Design Summary</big></U></B>
+
+   Number of slice registers: 2247 out of  5280 (43%)
+   Number of I/O registers:      2 out of   117 (2%)
+   Number of LUT4s:           4748 out of  5280 (90%)
+      Number of logic LUT4s:             3180
+      Number of inserted feedthru LUT4s: 709
+      Number of replicated LUT4s:         31
+      Number of ripple logic:            414 (828 LUT4s)
+   Number of IO sites used:   12 out of 39 (31%)
+      Number of IO sites used for general PIO: 12
+      Number of IO sites used for I3C: 0 out of 2 (0%)
+      (note: If I3C is not used, its site can be used as general PIO)
+      Number of IO sites used for PIO+I3C: 12 out of 36 (33%)
+      Number of IO sites used for OD+RGB IO buffers: 0 out of 3 (0%)
+      (note: If RGB LED drivers are not used, sites can be used as OD outputs,
+       see TN1288 iCE40 LED Driver Usage Guide)
+      Number of IO sites used for PIO+I3C+OD+RGB: 12 out of 39 (31%)
+   Number of DSPs:             8 out of 8 (100%)
+   Number of I2Cs:             0 out of 2 (0%)
+   Number of High Speed OSCs:  1 out of 1 (100%)
+   Number of Low Speed OSCs:   0 out of 1 (0%)
+   Number of RGB PWM:          0 out of 1 (0%)
+   Number of RGB Drivers:      0 out of 1 (0%)
+   Number of SCL FILTERs:      0 out of 2 (0%)
+   Number of SRAMs:            4 out of 4 (100%)
+   Number of WARMBOOTs:        0 out of 1 (0%)
+   Number of SPIs:             0 out of 2 (0%)
+   Number of EBRs:             21 out of 30 (70%)
+   Number of PLLs:             1 out of 1 (100%)
+   Number of Clocks:  3
+      Net clk: 2118 loads, 2118 rising, 0 falling (Driver: Pin hf_osc/CLKHF)
+      Net pix_clk: 62 loads, 62 rising, 0 falling (Driver: Pin
+     pll.pll/OUTGLOBAL)
+      Net clk_12m_c: 1 loads, 1 rising, 0 falling (Driver: Port clk_12m)
+   Number of Clock Enables:  76
+      Net VCC_net: 72 loads, 0 SLICEs
+      Net n11260: 14 loads, 14 SLICEs
+      Net matvec.n10659: 7 loads, 7 SLICEs
+      Net n11185: 5 loads, 5 SLICEs
+      Net matvec.n10571: 1 loads, 1 SLICEs
+      Net sb_we: 1 loads, 0 SLICEs
+      Net n11269: 7 loads, 7 SLICEs
+      Net n11288: 3 loads, 3 SLICEs
+      Net matvec.g_lane[7].lane.en2: 32 loads, 32 SLICEs
+      Net matvec.g_lane[6].lane.en2: 32 loads, 32 SLICEs
+      Net matvec.g_lane[5].lane.en2: 32 loads, 32 SLICEs
+      Net matvec.g_lane[4].lane.en2: 32 loads, 32 SLICEs
+      Net matvec.g_lane[3].lane.en2: 32 loads, 32 SLICEs
+      Net matvec.g_lane[2].lane.en2: 32 loads, 32 SLICEs
+      Net matvec.g_lane[1].lane.en2: 32 loads, 32 SLICEs
+      Net matvec.g_lane[0].lane.en2: 32 loads, 32 SLICEs
+      Net spram.bytemask[5]: 2 loads, 0 SLICEs
+      Net spram.bytemask[4]: 2 loads, 0 SLICEs
+      Net spram.we: 4 loads, 0 SLICEs
+      Net spram.bytemask[7]: 2 loads, 0 SLICEs
+      Net spram.bytemask[6]: 2 loads, 0 SLICEs
+      Net spram.bytemask[1]: 2 loads, 0 SLICEs
+      Net spram.bytemask[0]: 2 loads, 0 SLICEs
+      Net spram.bytemask[2]: 2 loads, 0 SLICEs
+      Net spram.bytemask[3]: 2 loads, 0 SLICEs
+      Net pm_we: 3 loads, 0 SLICEs
+      Net decoder.n3120: 16 loads, 16 SLICEs
+      Net decoder.n10537: 14 loads, 14 SLICEs
+      Net decoder.n3332: 4 loads, 4 SLICEs
+      Net decoder.n8306: 8 loads, 8 SLICEs
+      Net decoder.n3335: 5 loads, 5 SLICEs
+      Net decoder.n5580: 48 loads, 48 SLICEs
+      Net decoder.n8323: 8 loads, 8 SLICEs
+      Net decoder.n5690: 18 loads, 18 SLICEs
+      Net tb_we: 2 loads, 0 SLICEs
+      Net decoder.n11286: 5 loads, 5 SLICEs
+      Net decoder.n8194: 8 loads, 8 SLICEs
+      Net decoder.n8210: 8 loads, 8 SLICEs
+      Net decoder.n8226: 8 loads, 8 SLICEs
+      Net n11131: 3 loads, 3 SLICEs
+      Net decoder.n10535: 4 loads, 4 SLICEs
+      Net decoder.n10583: 6 loads, 6 SLICEs
+      Net decoder.n8290: 8 loads, 8 SLICEs
+      Net decoder.n8274: 8 loads, 8 SLICEs
+      Net decoder.n8258: 8 loads, 8 SLICEs
+      Net decoder.n8242: 8 loads, 8 SLICEs
+      Net rmsnorm.n44: 26 loads, 26 SLICEs
+      Net rmsnorm.n10545: 14 loads, 14 SLICEs
+      Net n11208: 5 loads, 5 SLICEs
+      Net rmsnorm.n10546: 25 loads, 25 SLICEs
+      Net rmsnorm.n9415: 5 loads, 5 SLICEs
+      Net rmsnorm.n10547: 5 loads, 5 SLICEs
+      Net n13452: 8 loads, 8 SLICEs
+      Net softmax.n543: 25 loads, 25 SLICEs
+      Net softmax.n13459: 8 loads, 8 SLICEs
+      Net n11233: 11 loads, 11 SLICEs
+      Net softmax.n3: 4 loads, 4 SLICEs
+      Net w_en: 8 loads, 0 SLICEs
+      Net kv.n10542: 72 loads, 72 SLICEs
+      Net n11256: 4 loads, 4 SLICEs
+      Net n820: 5 loads, 5 SLICEs
+      Net n11138: 5 loads, 5 SLICEs
+      Net spi.n10549: 7 loads, 7 SLICEs
+      Net spi.n3090: 8 loads, 8 SLICEs
+      Net spi.n11187: 10 loads, 10 SLICEs
+      Net n11246: 4 loads, 4 SLICEs
+      Net vo_ra_addr_0__N_385: 3 loads, 3 SLICEs
+      Net n11168: 48 loads, 48 SLICEs
+      Net vec.e1: 23 loads, 23 SLICEs
+      Net vec.v1: 19 loads, 19 SLICEs
+      Net vec.n10625: 26 loads, 26 SLICEs
+      Net n3188: 21 loads, 21 SLICEs
+      Net n11293: 9 loads, 9 SLICEs
+      Net n11249: 4 loads, 4 SLICEs
+      Net timing.n3273: 10 loads, 10 SLICEs
+      Net seq.n10566: 2 loads, 2 SLICEs
+   Number of LSRs:  49
+      Net run_q_N_2376: 264 loads, 264 SLICEs
+      Net n3158: 23 loads, 23 SLICEs
+      Net matvec.n3304: 7 loads, 7 SLICEs
+      Net matvec.n8960: 3 loads, 3 SLICEs
+      Net n27316: 1 loads, 1 SLICEs
+      Net n8978: 1 loads, 1 SLICEs
+      Net n8982: 1 loads, 1 SLICEs
+      Net n8986: 1 loads, 1 SLICEs
+      Net n8970: 1 loads, 1 SLICEs
+      Net clear_q: 16 loads, 16 SLICEs
+      Net decoder.n3142: 1 loads, 1 SLICEs
+      Net decoder.n10458: 1 loads, 1 SLICEs
+      Net decoder.n25266: 1 loads, 1 SLICEs
+      Net decoder.n10460: 1 loads, 1 SLICEs
+      Net n1088: 5 loads, 5 SLICEs
+      Net rmsnorm.n10770: 25 loads, 25 SLICEs
+      Net rmsnorm.n10726: 4 loads, 4 SLICEs
+      Net rmsnorm.n10769: 1 loads, 1 SLICEs
+      Net rmsnorm.n10798: 5 loads, 5 SLICEs
+      Net rmsnorm.n1034: 1 loads, 1 SLICEs
+      Net softmax.n9285: 1 loads, 1 SLICEs
+      Net softmax.n7451: 1 loads, 1 SLICEs
+      Net n771: 11 loads, 11 SLICEs
+      Net softmax.n3242: 8 loads, 8 SLICEs
+      Net softmax.n8625: 15 loads, 15 SLICEs
+      Net softmax.n10729: 1 loads, 1 SLICEs
+      Net softmax.n175: 2 loads, 2 SLICEs
+      Net softmax.n1283: 2 loads, 2 SLICEs
+      Net softmax.n5971: 2 loads, 2 SLICEs
+      Net softmax.n8966: 1 loads, 1 SLICEs
+      Net softmax.n8974: 1 loads, 1 SLICEs
+      Net softmax.n10795: 2 loads, 2 SLICEs
+      Net softmax.n8626: 1 loads, 1 SLICEs
+      Net softmax.n10794: 1 loads, 1 SLICEs
+      Net softmax.n27324: 1 loads, 1 SLICEs
+      Net n3192: 4 loads, 4 SLICEs
+      Net kv.go: 2 loads, 2 SLICEs
+      Net kv.n10737: 1 loads, 1 SLICEs
+      Net button_pressed: 5 loads, 5 SLICEs
+      Net pix_run_N_2378: 39 loads, 39 SLICEs
+      Net n17_2: 11 loads, 11 SLICEs
+      Net vec.n10721: 1 loads, 1 SLICEs
+      Net vec.n10723: 1 loads, 1 SLICEs
+      Net vec.n7690: 1 loads, 1 SLICEs
+      Net vec.n7600: 1 loads, 1 SLICEs
+      Net vec.n12792: 3 loads, 3 SLICEs
+      Net vec.n12803: 5 loads, 5 SLICEs
+      Net n10750: 1 loads, 1 SLICEs
+      Net timing.n3273: 6 loads, 6 SLICEs
+   Top 10 highest fanout non-clock nets:
+      Net n820: 285 loads
+      Net run_q_N_2376: 264 loads
+      Net vec.n818: 116 loads
+      Net clear_q: 107 loads
+      Net VCC_net: 104 loads
+      Net instr.flags[1]: 100 loads
+      Net busy: 89 loads
+      Net core_we: 88 loads
+      Net kv.n10542: 80 loads
+      Net run_q: 78 loads
+
+   Number of warnings:  0
+   Number of criticals: 0
+   Number of errors:    0
+
+<A name="mrp_dwe"></A><B><U><big>Design Errors/Criticals/Warnings</big></U></B>
+
+   No error, critical, or warning presents.
+
+<A name="mrp_ioa"></A><B><U><big>IO (PIO) Attributes</big></U></B>
+
++---------------------+-----------+-----------+-------+-------+-----------+
+| IO Name             | Direction | Levelmode |  IO   |  IO   | Special   |
+|                     |           |  IO_TYPE  |  REG  |  DDR  | IO Buffer |
++---------------------+-----------+-----------+-------+-------+-----------+
+| miso                | OUTPUT    |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| done                | OUTPUT    |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| vga_hs              | OUTPUT    |           | O     |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| vga_vs              | OUTPUT    |           | O     |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| vga_r               | OUTPUT    |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| vga_g               | OUTPUT    |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| vga_b               | OUTPUT    |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| cs_n                | INPUT     |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| mosi                | INPUT     |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| sck                 | INPUT     |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| clk_12m             | INPUT     |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+| rst_n               | INPUT     |           |       |       |           |
++---------------------+-----------+-----------+-------+-------+-----------+
+
+<A name="mrp_rm"></A><B><U><big>Removed logic</big></U></B>
+
+Block i1 was optimized away.
+
+<A name="mrp_pll"></A><B><U><big>PLL Summary</big></U></B>
+
+PLL 1:                                 Pin/Node Value
+  PLL Instance Name:                            pll/pll
+  Input Reference Clock:               PIN      clk_12m_c
+  Output Clock(CoreA):                          NONE
+  Output Clock(GlobalA):               NODE     pix_clk
+  Output Clock(CoreB):                          NONE
+  Output Clock(GlobalB):                        NONE
+  Feedback input:                      NODE     pll.fb
+  Internal Feedback output:            NODE     pll.fb
+  BYPASS signal:                                GND
+  LATCH signal:                                 GND
+  Lock Signal:                                  NONE
+  Input Clock Frequency (MHz):                  NA
+  Reference Divider:                            0
+  Feedback Divider:                             66
+  VCO Divider:                                  5
+  ENABLE_ICEGATE_PORTA:                         0
+  ENABLE_ICEGATE_PORTB:                         0
+  PLLOUT_SELECT_PORTA:                          GENCLK
+  PLLOUT_SELECT_PORTB:                          GENCLK
+  SHIFTREG_DIV_MODE:                            0
+  DELAY_ADJUSTMENT_MODE_RELATIVE:               FIXED
+  FDA_RELATIVE:                                 0
+  FEEDBACK_PATH:                                SIMPLE
+  DELAY_ADJUSTMENT_MODE_FEEDBACK:               FIXED
+  FDA_FEEDBACK:                                 0
+  FILTER_RANGE:                                 1
+  EXTERNAL_DIVIDE_FACTOR:                       NONE
+  TEST Mode:                                    0
+
+<A name="mrp_osc"></A><B><U><big>OSC Summary</big></U></B>
+
+OSC 1:                                 Pin/Node Value
+  OSC Instance Name:                            hf_osc
+  Power UP:                            NODE     VCC_net
+  Enable Signal:                       NODE     VCC_net
+  OSC Output:                          NODE     clk
+  DIV Setting:                                  00
+
+<A name="mrp_asic"></A><B><U><big>ASIC Components</big></U></B>
+
+Instance Name: matvec/g_lane[7].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: matvec/g_lane[6].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: matvec/g_lane[5].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: matvec/g_lane[4].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: matvec/g_lane[3].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: matvec/g_lane[2].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: matvec/g_lane[1].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: matvec/g_lane[0].lane/mult/u_DSP_2
+         Type: DSP
+Instance Name: spram/g_blk[2].spram
+         Type: SRAM
+Instance Name: spram/g_blk[3].spram
+         Type: SRAM
+Instance Name: spram/g_blk[0].spram
+         Type: SRAM
+Instance Name: spram/g_blk[1].spram
+         Type: SRAM
+Instance Name: exp_rom/exp_addr_0__I_0
+         Type: EBR
+Instance Name: pmem/mem1
+         Type: EBR
+Instance Name: pmem/mem0
+         Type: EBR
+Instance Name: pmem/mem2
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0_8
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0_5
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0_7
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0_2
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0_6
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0_3
+         Type: EBR
+Instance Name: vregs/w_addr_0__I_0_4
+         Type: EBR
+Instance Name: pll/pll
+         Type: PLL
+Instance Name: rsqrt_rom/rsqrt_addr_0__I_0
+         Type: EBR
+Instance Name: renderer/vga_vs
+         Type: IOLOGIC
+Instance Name: renderer/vga_hs
+         Type: IOLOGIC
+Instance Name: scores/mem0
+         Type: EBR
+Instance Name: tbuf/tb_addr_0__I_0
+         Type: EBR
+Instance Name: tbuf/tb_addr_0__I_0_2
+         Type: EBR
+Instance Name: rcp_rom/rcp_addr_0__I_0
+         Type: EBR
+Instance Name: font/font_addr_0__I_0_3
+         Type: EBR
+Instance Name: font/font_addr_0__I_0
+         Type: EBR
+Instance Name: font/font_addr_0__I_0_4
+         Type: EBR
+Instance Name: font/font_addr_0__I_0_2
+         Type: EBR
+Instance Name: hf_osc
+         Type: HFOSC
+
+<A name="mrp_consum"></A><B><U><big>Constraint Summary</big></U></B>
+
+   Total number of constraints: 20
+   Total number of constraints dropped: 0
+
+<A name="mrp_runtime"></A><B><U><big>Run Time and Memory Usage</big></U></B>
+
+   Total CPU Time: 2 secs
+   Total REAL Time: 4 secs
+   Peak Memory Usage: 140 MB
+Checksum -- map: 6fb9625ce18528de7c9971d6f99386228e43f8df
+Copyright (c) 1991-1994 by NeoCAD Inc. All rights reserved.
+Copyright (c) 1995
+     AT&amp;T Corp.   All rights reserved.
+Copyright (c) 1995-2001 Lucent
+     Technologies Inc.  All rights reserved.
+Copyright (c) 2001 Agere Systems
+     All rights reserved.
+Copyright (c) 2002-2026 Lattice Semiconductor
+     Corporation,  All rights reserved.
+</PRE></DIV>
+<DIV id="toc" class="radiant"><span onmousemove="showTocList()">Contents</span>
+<UL id="toc_list">
+<LI><A href=#mrp_di>Design Information</A></LI>
+<LI><A href=#mrp_ds>Design Summary</A></LI>
+<LI><A href=#mrp_dwe>Design Errors/Criticals/Warnings</A></LI>
+<LI><A href=#mrp_ioa>IO (PIO) Attributes</A></LI>
+<LI><A href=#mrp_rm>Removed logic</A></LI>
+<LI><A href=#mrp_pll>PLL Summary</A></LI>
+<LI><A href=#mrp_osc>OSC Summary</A></LI>
+<LI><A href=#mrp_asic>ASIC Components</A></LI>
+<LI><A href=#mrp_consum>Constraint Summary</A></LI>
+<LI><A href=#mrp_runtime>Run Time and Memory Usage</A></LI>
+</UL>
+</DIV>
+
+<button id="back_to_top" class="radiant" onclick="scrollToTop()">&lt;</button>
+<script type="text/javascript">
+<!--
+var scrollStep = 0;
+function scrollToTop(){
+  var funScroll = function() {
+    var top = document.body.scrollTop;
+    if (top == 0) {
+      scrollStep = 0;
+      return;
+    }
+    if (scrollStep == 0)
+      scrollStep = top/20 + 1;
+    top -= scrollStep;
+    if (top < 0)
+      top = 0;
+    document.body.scrollTop = top;
+    requestAnimationFrame(funScroll);
+  };
+  funScroll();
+}
+
+window.addEventListener('scroll', function(e) {
+  var backToTop = document.getElementById('back_to_top')
+  if (document.body.scrollTop > 0) {
+    backToTop.style.display = 'block';
+  } else {	backToTop.style.display = 'none'  }});
+
+//-->
+</script>
+
+<style type="text/css">
+#back_to_top {
+  bottom:20px; right:20px;
+  width:30px; height:30px;
+  font-size: 20px;
+  padding: 2px 5px 2px 5px;
+  position:fixed;
+  background-color:rgba(210,210,210,0.1);
+  border-style: solid;
+  border-color: rgba(192,192,192,0.8);
+  border-width:1px;
+  display:none;
+  -webkit-transform: rotate(90deg);
+  -webkit-transform-origin:50% 50%;
+}
+#back_to_top:focus {
+  outline-width:0px;
+}
+</style>
+
+</BODY>
+

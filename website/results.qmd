@@ -18,9 +18,10 @@ perceptible delay.
 - **Simulation:** for seven test prefixes, the 27 scores and the
   attention cache computed by the complete FPGA design match the
   integer model exactly after every letter.
-- **Hardware:** the scores the FPGA computes match the integer model
-  exactly, and every weight read back from SPRAM matches what the MCU
-  wrote.
+- **Hardware:** a diagnostic build runs the start symbol plus
+  "alexandria" (11 positions × 27 scores) at boot and after every
+  generated word, and every score matches the integer model. Every
+  weight read back from SPRAM matches what the MCU wrote.
 
 ## Speed
 
@@ -36,13 +37,30 @@ fewer DSP blocks, at about 20 times the latency.
 
 ## FPGA resources
 
+The complete design fits the iCE40UP5K with every DSP block, SPRAM
+block and the PLL in use. These numbers are from the Radiant map
+report.
+
 | Resource | Used |
 |---|---|
+| LUTs | 4,748 of 5,280 (90%) |
+| Flip-flops | 2,247 of 5,280 (43%) |
 | sysDSP blocks | 8 of 8 |
 | SPRAM blocks | 4 of 4 (82% full) |
-| EBR blocks | 21 of 30 |
+| EBR blocks | 21 of 30 (70%) |
 | PLL | 1 of 1 |
+| I/O pins | 12 of 39 |
 
-The matrix-vector datapath, which does nearly all of the arithmetic,
-uses 1,309 of 5,280 LUTs (25%) and 631 flip-flops (12%), and meets
-48 MHz with no setup or hold violations.
+## Timing
+
+The design places and routes with no setup or hold violations. Radiant
+analyzes setup at the slow corner (100 °C) and hold at the fast corner
+(−40 °C).
+
+| Clock | Target | Worst setup slack |
+|---|---|---|
+| Core clock `clk` | 48 MHz | 0.56 ns |
+| Pixel clock `pix_clk` | 25.125 MHz | 12.3 ns |
+
+The worst hold slack is 1.2 ns. The core clock's slack means its
+longest path takes 20.3 ns of the 20.8 ns period.

@@ -102,4 +102,6 @@ typed letters and green for generated ones.
 
 The matrix-vector datapath first reached 44.5 MHz. After we pipelined
 the requantizer and duplicated a high-fanout enable signal, it met
-48 MHz with no setup or hold violations.
+48 MHz. The complete design also meets 48 MHz with no setup or hold
+violations, with 0.56 ns of slack on its longest path, and uses 4,748
+of the 5,280 LUTs (90%).
