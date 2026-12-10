@@ -36,13 +36,24 @@ def txt(x, y, s, size=6.5, ha="left", va="center", rot=0, bold=False,
             zorder=6, linespacing=1.25)
 
 
+def text_width(s, size, bold=False):
+    """Width of a text label in data units, as rendered."""
+    t = ax.text(0, 0, s, fontsize=size,
+                fontweight="bold" if bold else "normal")
+    bb = t.get_window_extent(fig.canvas.get_renderer())
+    t.remove()
+    x0 = ax.transData.inverted().transform((bb.x0, 0))[0]
+    x1 = ax.transData.inverted().transform((bb.x1, 0))[0]
+    return x1 - x0
+
+
 def block(x, y, w, h, inst, module, res="", hard=False, notes=(),
           notes_y=None):
     """Instance name above, module name in a tab, resource note at right."""
     rect(x, y, w, h)
     if hard:
         rect(x + 3, y + 3, w - 6, h - 6, z=3, fill=False)
-    tab_w = 8.3 * len(module) + 14
+    tab_w = text_width(module, 7.5, bold=True) + 12
     rect(x, y, tab_w, 18, z=4)
     txt(x + 6, y + 9.5, module, size=7.5, bold=True)
     txt(x, y - 8, inst)
@@ -205,7 +216,7 @@ for i in range(8):
     txt(lx + 29, ly + 17, f"lane{i}", ha="center", size=6)
     txt(lx + 29, ly + 30, "MAC16", ha="center", size=6)
 rect(775, 680, 256, 60, z=3)
-rect(775, 680, 72, 18, z=4)
+rect(775, 680, text_width("requant", 7.5, bold=True) + 12, 18, z=4)
 txt(781, 689.5, "requant", size=7.5, bold=True)
 txt(785, 712, "round, shift, saturate to 16 or 8 bits", size=6.2)
 txt(785, 726, "4 stages, one row per cycle", size=6.2)
@@ -239,10 +250,10 @@ port(1290, 745, "exp, recip", "L")
 # Lane 0 borrow
 L0_X = 1264
 wire([(1240, 618), (L0_X, 618)], arrow=False)
-wire([(1240, 708), (L0_X, 708), (L0_X, 418), (900, 418), (900, 440)],
+wire([(1240, 708), (L0_X, 708), (L0_X, 418), (915, 418), (915, 440)],
      thick=False, both=False)
 dot(L0_X, 618)
-port(900, 440, "l0_*", "T")
+port(915, 440, "l0_*", "T")
 txt(1258, 410, "lane 0 borrow: l0_req, l0_a, l0_b, l0_en, l0_clr; "
     "l0_acc[31:0]", size=5.8, ha="right")
 
