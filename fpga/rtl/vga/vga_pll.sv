@@ -1,25 +1,11 @@
 ////////////////////////////////////////////////////////////////////////////////
 // vga_pll
-//   25.125 MHz pixel clock PLL from the 12 MHz oscillator
+//   25.125 MHz pixel clock PLL from the 12 MHz oscillator (interface
+//   spec section 8): one PLL_B in simple feedback, 12 MHz x 67 / 32,
+//   within 0.2% of the 25.175 MHz VGA standard. gpt_top does not use
+//   lock.
+//   Simulation: compile with sim/models/PLL_B.sv.
 ////////////////////////////////////////////////////////////////////////////////
-
-// One iCE40UP PLL_B (the primitive that Radiant's IP Catalog PLL wraps),
-// simple feedback (interface spec section 8). The reference is the
-// UPduino's 12 MHz oscillator, top-level input clk_12m on pin 20 through
-// the OSC jumper (R16):
-//   phase detector  12 MHz / (DIVR + 1)    = 12 / 1   = 12 MHz
-//   VCO             12 MHz x (DIVF + 1)    = 12 x 67  = 804 MHz
-//   pix_clk         804 MHz / 2^DIVQ       = 804 / 32 = 25.125 MHz
-// FILTER_RANGE = 1 is the loop-filter setting Radiant's PLL generator uses
-// for a phase-detector frequency of 16 MHz or less. The VCO (533 to 1,066
-// MHz) and output (16 to 275 MHz) are within Radiant's limits. The
-// oscillator is accurate to tens of ppm, so pix_clk is stable and within
-// 0.2% of the 25.175 MHz VGA standard.
-//
-// pix_clk drives a global clock net (OUTGLOBAL). lock rises once the PLL
-// has locked; gpt_top holds the pixel-clock logic in reset until then.
-//
-// Simulation: compile with sim/models/PLL_B.sv.
 
 module vga_pll(input  logic ref_clk,
                input  logic rst_n,
@@ -28,6 +14,7 @@ module vga_pll(input  logic ref_clk,
 
     logic fb;
 
+    // FILTER_RANGE 1: Radiant's setting for a <= 16 MHz phase detector
     PLL_B #(
         .FEEDBACK_PATH("SIMPLE"),
         .PLLOUT_SELECT_PORTA("GENCLK"),

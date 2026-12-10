@@ -15,10 +15,9 @@
 #include "model_load.h"
 #include "ps2.h"
 #include "sample.h"
-#include "timing.h"
 
 #define MODE_APP     0
-#define MODE_BRINGUP 3
+#define MODE_BRINGUP 1
 
 #ifndef MODE
 #define MODE MODE_APP
@@ -47,7 +46,7 @@ static void show_last_step(void) {
 }
 
 static int load_model(void) {
-    uint32_t start = timing_cycles();
+    uint32_t start = dwtCycles();
 
     while (1) {
         model_load();
@@ -55,13 +54,13 @@ static int load_model(void) {
         if (mismatches == 0) {
             return 1;
         }
-        if (timing_elapsed_us(start) >= LOAD_TIMEOUT_US) {
+        if (dwtElapsedMicros(start) >= LOAD_TIMEOUT_US) {
             printf("model load failed: %lu bytes mismatched after %lu ms\n",
                    (unsigned long) mismatches,
-                   (unsigned long) (timing_elapsed_us(start) / 1000));
+                   (unsigned long) (dwtElapsedMicros(start) / 1000));
             return 0;
         }
-        delay_us(LOAD_RETRY_US);
+        dwtDelayMicros(LOAD_RETRY_US);
     }
 }
 
@@ -73,7 +72,7 @@ static void report_timing(uint32_t word_us, int typed, int generated) {
     generate_timing(&timing);
     if (timing.runs > 0) {
         mean_tenths = 10 * timing.total_us / timing.runs;
-    }                                                  
+    }
     printf("compute per letter: %lu runs, min %lu us, mean %lu.%lu us, "
            "max %lu us\n", (unsigned long) timing.runs,
            (unsigned long) timing.min_us,
@@ -86,17 +85,9 @@ static void report_timing(uint32_t word_us, int typed, int generated) {
 }
 #endif
 
-// The current line's word, typed (white) and generated (green) letters
-// alike, is the prefix the next Enter completes. Backspace removes its last
-// letter whatever the color; on an empty line it reopens the word on the
-// row above (display_reopen), whose letters and colors then become the
-// word. Space generates one letter from the word and appends it in green,
-// or, if the model ends the word, moves to a new line as Enter does; on a
-// line that already has 15 letters it does nothing. After Enter or Space,
-// header row 2 shows the last sampling step: for Enter usually the end of
-// the word, for Space its one letter. Each line holds one word, so the
-// cursor line is always the last one with text and the line after it is
-// blank.
+// Each line holds one word, typed letters white and generated green.
+// Letters append; Backspace deletes, or on an empty line reopens the
+// word above; Space adds one generated letter; Enter completes the word.
 static void app(void) {
     char word[GENERATE_MAX_LETTERS + 1];
     uint8_t generated[GENERATE_MAX_LETTERS];
@@ -156,7 +147,7 @@ static void app(void) {
             }
         } else if (key == '\n') {
 #ifdef TIMING_REPORT
-            uint32_t start = timing_cycles();
+            uint32_t start = dwtCycles();
 #endif
             int count = generate(word, completion, sizeof completion);
             if (count < 0) {
@@ -165,7 +156,7 @@ static void app(void) {
             }
             put_letters(completion, count, 1);
 #ifdef TIMING_REPORT
-            report_timing(timing_elapsed_us(start), length, count);
+            report_timing(dwtElapsedMicros(start), length, count);
 #endif
             show_last_step();
             display_newline();

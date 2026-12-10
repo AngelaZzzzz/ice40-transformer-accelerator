@@ -1,12 +1,7 @@
 // sample.c
 // Softmax sampling of the next token from int16 scores with logit_frac
-// fractional bits. Hardware-independent; the random source is in
-// sample_rng.c. sample_index can also return the softmax probabilities it
-// samples from, and sample_format turns them into the line shown on the
-// screen: the chosen token and its probability, then the most likely
-// tokens, highest first (ties to the lower token), with integer
-// percentages and '.' for end of word (token 26). Every percentage has
-// three digits, so each entry keeps its screen column and 100 fits.
+// fractional bits, and the on-screen line of the top probabilities.
+// Hardware-independent; the random source is in sample_rng.c.
 
 #include <math.h>
 
@@ -61,9 +56,7 @@ static int percent(float p) {
     return (int) (100.0f * p + 0.5f);
 }
 
-// Appends pct (0 to 100) as three zero-padded digits and returns the new
-// length. The digits are written here because the SEGGER runtime's printf
-// printed %02d as "2d" on the board.
+// Appends pct (0 to 100) as three digits; SEGGER printf prints %02d as 2d
 static int append_percent(char *line, int len, int pct) {
     line[len++] = (char) ('0' + pct / 100);
     line[len++] = (char) ('0' + (pct / 10) % 10);

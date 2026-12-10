@@ -1,15 +1,12 @@
 // fpga.c
-// SPI command interface to the FPGA accelerator (docs/interface_spec.md
-// section 7). SPI1 runs as master in mode 0, MSB first, 8-bit frames, at
-// 5 MHz (2.5 MHz for a 24 MHz FPGA clock; see fpga.h), on SCK PA5, MISO
-// PB4 and MOSI PB5, with software chip select on PA11. The FPGA samples CS
-// through a two-flop synchronizer in its core clock, so CS is held low
-// 1 us before the first byte and high 1 us after each command.
+// SPI command interface to the FPGA accelerator (interface spec section
+// 7). SPI1 is master in mode 0, MSB first, 8-bit frames, with software
+// chip select. CS is held low 1 us before the first byte and high 1 us
+// after each command, for the FPGA's two-flop CS synchronizer.
 
 #include "fpga.h"
 #include "STM32L432KC.h"
 #include "pins.h"
-#include "timing.h"
 
 #define CMD_WRITE_SPRAM 0x01
 #define CMD_READ_SPRAM  0x02
@@ -25,13 +22,13 @@
 
 static void cs_low(void) {
     digitalWrite(FPGA_CS_PIN, 0);
-    delay_us(CS_SETUP_US);
+    dwtDelayMicros(CS_SETUP_US);
 }
 
 static void cs_high(void) {
     while (SPI1->SR & SPI_SR_BSY);
     digitalWrite(FPGA_CS_PIN, 1);
-    delay_us(CS_HIGH_US);
+    dwtDelayMicros(CS_HIGH_US);
 }
 
 static uint8_t xfer(uint8_t byte) {
@@ -44,8 +41,9 @@ static void send_addr14(uint16_t addr) {
 }
 
 void fpga_init(void) {
-    timing_init();
+    initDWT();
 
+    // Not initSPI, which fixes SCK on PB3; SCK is on PA5
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN;
     RCC->APB2ENR |= RCC_APB2ENR_SPI1EN;
 
@@ -112,14 +110,14 @@ void fpga_run(uint8_t letter, uint8_t pos) {
     cs_high();
 }
 
-int fpga_done(void) {
+static int fpga_done(void) {
     return digitalRead(FPGA_DONE_PIN);
 }
 
 int fpga_wait_done(uint32_t timeout_us) {
-    uint32_t start = timing_cycles();
+    uint32_t start = dwtCycles();
     while (!fpga_done()) {
-        if (timing_elapsed_us(start) >= timeout_us) {
+        if (dwtElapsedMicros(start) >= timeout_us) {
             return fpga_done();
         }
     }

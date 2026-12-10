@@ -1,22 +1,10 @@
 ////////////////////////////////////////////////////////////////////////////////
 // requant
-//   Four-stage requantizer from a 32-bit accumulator to int16
+//   Four-stage requantizer from a 32-bit accumulator to int16:
+//   rq(acc, shift, sat8) from interface spec section 2. One result per
+//   cycle. Stage 0 registers the rounding constant so its decode stays
+//   off the 33-bit carry chain. Only the valid bits are reset.
 ////////////////////////////////////////////////////////////////////////////////
-
-// Implements rq(acc, s, sat8) from interface spec section 2:
-//   t = acc                       if s = 0
-//   t = (acc + 2^(s-1)) >>> s     otherwise
-//   y = clamp(t, -32768, 32767), or clamp(t, -128, 127) when sat8 = 1,
-//   stored as int16 (sign-extended when sat8 = 1).
-//
-// Latency 4 cycles, throughput one result per cycle:
-//   0. register acc and decode the rounding constant 2^(s-1)
-//   1. add the rounding constant (33 bits, so the add cannot overflow)
-//   2. arithmetic shift right by s
-//   3. saturate to 16 or 8 bits
-// Stage 0 keeps the shift decode out of the 33-bit carry chain; in the
-// early synthesis run, decode plus add was the slowest path (44.5 MHz).
-// Only the valid bits are reset; the data path needs no reset.
 
 module requant(input  logic               clk,
                input  logic               rst,

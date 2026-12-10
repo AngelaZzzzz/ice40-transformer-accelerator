@@ -1,46 +1,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 // rmsnorm_unit
-//   RMSNORM execution unit using the rsqrt table and lane 0
+//   RMSNORM execution unit, bit-exact with rmsnorm() in
+//   model/ref_int.py. SUM squares (x >>> shift) on borrowed lane 0,
+//   NORM finds the rsqrt table entry and output shift in 5 steps, and
+//   OUT multiplies each x by that entry on lane 0, then rounds, shifts
+//   and saturates. About 2C + 16 cycles; src may equal dst. Shared
+//   outputs are 0 when unused (OR-bus, spec section 1).
 ////////////////////////////////////////////////////////////////////////////////
-
-// Bit-exact with rmsnorm() in model/ref_int.py, for x = vr[8src + i],
-// i < C (C = 64 in the program), a = shift, o = flags:
-//   ms = max(sum((x >>> a)^2) >> 6, 1)
-//   b  = floor(log2(ms)), p = b & 1, e = b >> 1
-//   t  = the 7 bits below the leading one of ms
-//   r  = RS[128p + t]                               (rsqrt_lut.mem)
-//   sh = 3 + e + a + o
-//   vr[8dst + i] = sat16((x * r + 2^(sh - 1)) >>> sh)
-// src may equal dst: every element is read before it is written.
-//
-// Three phases:
-//   SUM   read x, square (x >>> a) on lane 0, accumulating (C reads)
-//   NORM  ms, b, then the table address and sh; read r (5 cycles)
-//   OUT   read x again, x * r on lane 0, round, shift, saturate, write
-// Lane 0 is borrowed through l0_* (spec section 6); its products land in
-// l0_acc 3 cycles after the inputs. Element pipeline, stage n = n cycles
-// after the read address:
-//   1  ra_data valid; x_q <= ra_data (OUT) or ra_data >>> a (SUM)
-//   2  drive lane 0 with x_q
-//   5  l0_acc valid; SUM: capture the sum after the last term;
-//      OUT: arithmetic shift right by the multiple of 8 in sh - 1
-//   6  arithmetic shift right by the rest of sh - 1 (0 to 7)
-//   7  round: (s6 >>> 1) + s6[0]
-//   8  saturate into the write register; the write happens in stage 9
-// About 2C + 16 cycles (144 for C = 64).
-//
-// Rounding: since sh >= 3, (y + 2^(sh-1)) >>> sh equals
-// ((y >>> (sh-1)) + 1) >>> 1 for every integer y, which needs no
-// rounding constant and keeps the datapath at 33 bits. Stage 7 computes
-// (z + 1) >>> 1 as (z >>> 1) + z[0], the same value for every integer
-// z, as one add of two bit vectors: Radiant's LSE synthesized the
-// literal ($signed({z[31], z}) + 1) >>> 1 as z + (z >>> 1), three
-// times the result (seen on silicon and in LSE's netlist).
-//
-// The 32-bit lane-0 sum cannot overflow for the program's a = 3:
-// (2^15 >> 3)^2 x 64 = 2^30. Every shared output (ra_addr, w_*, l0_*)
-// is 0 while unused (OR-bus, spec section 1); done pulses one cycle
-// after the last write.
 
 module rmsnorm_unit
     import gpt_pkg::*;
@@ -92,9 +58,7 @@ module rmsnorm_unit
     logic [24:0]        ms_n;     // ms with its leading one at bit 24
     logic [15:0]        r_q;
     logic signed [31:0] s5;
-    // syn_preserve keeps s6 a register: without it LSE moved s6 into
-    // t6's adder and widened the carry-in s6[0] to all of s6, so t6
-    // came out as s6 + (s6 >>> 1), three times the result.
+    // syn_preserve: otherwise LSE merges s6 into t6 and computes 3 x s6
     (* syn_preserve = 1 *) logic signed [31:0] s6;
     logic signed [32:0] t6;
 
@@ -198,9 +162,9 @@ module rmsnorm_unit
     assign l0_a   = l0_req ? x_q : '0;
     assign l0_b   = sv[2] ? x_q : ov[2] ? r_q : '0;
 
-    // Stages 5 to 8 (OUT), sum capture (SUM). The shift by sh - 1 is
-    // split over two stages because l0_acc arrives from lane 0 across
-    // the device.
+    // Stages 5 to 8 (OUT), sum capture (SUM). (y + 2^(sh-1)) >>> sh is
+    // computed as ((y >>> (sh-1)) + 1) >>> 1, the shift split over two
+    // stages since l0_acc arrives from across the device.
     always_ff @(posedge clk) begin
         if (sv[5] && sl[5]) sum_q <= l0_acc;
         s5 <= $signed(l0_acc) >>> {shm1[5:3], 3'b000};
@@ -214,9 +178,7 @@ module rmsnorm_unit
 
     assign ms_n = ms << (5'd24 - b);
 
-    // No reset: each register is written at an earlier step than any read
-    // (lut_addr at step 2, before the table read), and lut_addr addresses
-    // only the rsqrt table, not a shared bus.
+    // No reset: each is written before it is read; lut_addr is not shared
     always_ff @(posedge clk)
         if (state == S_NORM)
             case (n)

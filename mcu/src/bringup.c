@@ -14,7 +14,7 @@
 #include "bringup_data.h"
 #include "fpga.h"
 #include "model_load.h"
-#include "timing.h"
+#include "STM32L432KC_DWT.h"
 
 #define COLS          40
 #define ROWS          15
@@ -121,7 +121,7 @@ void bringup_run(void) {
     int matches, done;
 
     failed = 0;
-    timing_init();
+    initDWT();
     for (int i = 0; i < COLS * ROWS; i++) {
         blank[i] = ' ';
     }
@@ -129,9 +129,9 @@ void bringup_run(void) {
     fpga_scroll(0);
     screen_line(0, WHITE, "E155 transformer bring-up");
 
-    start = timing_cycles();
+    start = dwtCycles();
     model_write_weights();
-    elapsed = timing_elapsed_us(start);
+    elapsed = dwtElapsedMicros(start);
     screen_line(1, WHITE, "weights   %u words written   %lu ms",
                 (unsigned) model_nwords(),
                 (unsigned long) (elapsed / 1000));
@@ -151,9 +151,9 @@ void bringup_run(void) {
 
     fpga_write_prog(0, bringup_prog, BRINGUP_NINSTR);
     fpga_run(BRINGUP_LETTER, BRINGUP_POS);
-    start = timing_cycles();
+    start = dwtCycles();
     done = fpga_wait_done(DONE_WAIT_US);
-    elapsed = timing_elapsed_us(start);
+    elapsed = dwtElapsedMicros(start);
     if (done) {
         screen_line(6, GREEN, "run       BOS at 0, done in %lu us",
                     (unsigned long) elapsed);

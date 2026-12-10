@@ -49,10 +49,6 @@ int ps2_get(char *key) {
     return 1;
 }
 
-uint32_t ps2_dropped(void) {
-    return frame.dropped;
-}
-
 void EXTI9_5_IRQHandler(void) {
     if (EXTI->PR1 & EXTI_PR1_PIF8) {
         EXTI->PR1 = EXTI_PR1_PIF8;

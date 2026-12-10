@@ -1,16 +1,10 @@
 // display.c
-// VGA text display control through the FPGA text buffer
-//
-// Interface spec sections 8 and 9. The screen is 40 x 15 cells; a cell
-// byte is {color, char[6:0]} with color 1 = generated (green). Rows 0 to
-// 2 are the header: the title, the instructions, and the sampling line
-// (display_info, blank until the first sample); rows 3 to 14 hold the
-// typed and generated text. The hardware scroll register stays at 0 so the
-// header never moves: once the cursor is on the last row, a new line
-// shifts an MCU-side copy of the text rows up by one and rewrites them in
-// one WRITE_CHAR command. That copy is also the record display_reopen reads
-// back: the word on the row above, with each letter's color. Rows that
-// scrolled off are gone, and the header rows are never touched.
+// VGA text display through the FPGA text buffer (interface spec
+// sections 8 and 9). Rows 0 to 2 are the header (title, usage,
+// sampling line) and rows 3 to 14 the text. The hardware scroll stays
+// 0 so the header never moves; a new line on the last row shifts an
+// MCU copy of the text rows up and rewrites them. display_reopen reads
+// the same copy.
 
 #include "display.h"
 

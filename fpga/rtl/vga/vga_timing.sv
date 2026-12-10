@@ -1,23 +1,11 @@
 ////////////////////////////////////////////////////////////////////////////////
 // vga_timing
-//   640 x 480 VGA horizontal and vertical timing generator
+//   640 x 480 VGA horizontal and vertical timing generator (interface
+//   spec section 8): 800 x 525 pixel clocks by default, syncs active
+//   low, 59.82 Hz at 25.125 MHz. hcount and vcount count from the
+//   first active pixel; hsync, vsync and blank are decoded from them.
+//   pix_rst holds both counters at 0.
 ////////////////////////////////////////////////////////////////////////////////
-
-// Default timing (interface spec section 8): 800 x 525 pixel clocks,
-//   H: 640 active + 16 front porch + 96 sync + 48 back porch
-//   V: 480 active + 10 front porch +  2 sync + 33 back porch
-// with both syncs active low. At 25.125 MHz this is a 31.41 kHz line and a
-// 59.82 Hz frame.
-//
-// hcount and vcount are the position of the current pixel clock, counting
-// from the first active pixel. hsync, vsync and blank describe that same
-// position (they are decoded from the counters, so all five outputs change
-// together on each pix_clk edge). text_renderer registers them, so the
-// decode never reaches a pin directly.
-//
-// The active, porch and sync widths are parameters with the defaults above.
-//
-// pix_rst holds both counters at 0 (the first active pixel).
 
 module vga_timing #(
     parameter int H_ACTIVE = 640,

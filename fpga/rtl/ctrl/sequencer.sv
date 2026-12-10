@@ -1,15 +1,13 @@
 ////////////////////////////////////////////////////////////////////////////////
 // sequencer
 //   Fetches and issues instructions from program memory until HALT
+//   (interface spec section 6). run latches letter and pos, sets busy
+//   and clears done_flag. Each instruction takes FETCH, LOAD, ISSUE
+//   (a one-cycle start, or the end of the run on HALT) and WAIT for
+//   unit_done. instr changes only in LOAD and letter and pos only on
+//   run, so all three are stable while a unit works. run is ignored
+//   while busy; a run also ends after pc = 255. done_flag drives DONE.
 ////////////////////////////////////////////////////////////////////////////////
-
-// Interface spec section 6. A run pulse latches letter and pos, sets busy,
-// clears done_flag and starts at pc = 0. Each instruction takes FETCH
-// (pm_raddr = pc), LOAD (instr <= pm_rdata) and ISSUE (HALT ends the run;
-// any other opcode pulses start for one cycle), then WAIT until unit_done.
-// instr, letter and pos change only in LOAD, so they stay stable from start
-// through the unit's final writes. run is ignored while busy. The run also
-// ends after the instruction at pc = 255. done_flag drives the DONE pin.
 
 module sequencer
     import gpt_pkg::*;

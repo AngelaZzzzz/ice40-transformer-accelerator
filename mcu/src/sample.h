@@ -16,7 +16,6 @@ uint8_t sample_index(const int16_t scores[27], float u, float temperature,
 void sample_format(char line[SAMPLE_LINE_SIZE], const float prob[27],
                    uint8_t chosen);
 void sample_init(void);
-int sample_hw_rng(void);
 uint8_t sample_next(const int16_t scores[27], float prob[27]);
 
 #endif // SAMPLE_H

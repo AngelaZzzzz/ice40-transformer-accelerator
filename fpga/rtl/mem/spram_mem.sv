@@ -1,21 +1,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 // spram_mem
 //   16,384 x 64-bit SPRAM from four SP256K blocks, core and SPI ports
+//   (interface spec section 4); block b holds word bits 16b+15:16b.
+//   busy selects the core port, with a byte mask for KVSTORE, else the
+//   SPI port (full words). 1-cycle read; a write takes priority over a
+//   read. Chip select is driven only on accesses, so rdata holds
+//   between reads. rst is unused.
 ////////////////////////////////////////////////////////////////////////////////
-
-// All four blocks share the 14-bit address; block b holds word bits
-// 16b+15:16b, so byte lane l lives in block l/2, in the low byte
-// (MASKWE[1:0]) when l is even and the high byte (MASKWE[3:2]) when l is
-// odd (interface spec section 4).
-//
-// busy selects the port: 1 = core port (MATVEC, EMBED, KVSTORE), with a
-// per-byte write mask so KVSTORE can write single cache bytes; 0 = SPI
-// port, full-word writes only. Read latency is 1 cycle: rdata is valid the
-// cycle after re. A block cannot read and write in the same cycle, so we
-// takes priority and rdata is undefined after a write. Chip select is
-// driven only on accesses, so rdata holds its value between reads.
-// rst is unused: the SPRAM has no reset and the port select is
-// combinational.
 
 module spram_mem(input  logic        clk,
                  input  logic        rst,

@@ -1,33 +1,13 @@
 ////////////////////////////////////////////////////////////////////////////////
 // vecop
-//   Element-wise unit for EMBED, VADD and VRELU (VMUL is a no-op)
+//   Element-wise unit for EMBED, VADD and VRELU (interface spec
+//   section 3). EMBED reads the letter and position words, then
+//   writes 8 lanes, one per cycle (11 cycles per word). VADD and VRELU
+//   stream one element per cycle with reads ahead of writes, so src
+//   may equal dst. VMUL has no datapath (unused; no LUTs to spare)
+//   and only pulses done. Shared outputs are 0 when unused (OR-bus,
+//   spec section 1).
 ////////////////////////////////////////////////////////////////////////////////
-
-// Interface spec section 3, C = 8 x (cols_m1 + 1) elements:
-//   EMBED  vr[8dst+i] = sat16((S8(base+8letter+k, l)
-//                              + S8(base+256+8pos+k, l)) <<< shift)
-//   VADD   vr[8dst+i] = sat16(vr[8dst+i] + vr[8src+i])
-//   VMUL   vr[8dst+i] = rq(vr[8dst+i] x vr[8src+i], shift, 0)
-//   VRELU  vr[8dst+i] = max(vr[8src+i], 0)
-// with k = i / 8, l = i % 8.
-//
-// EMBED, per SPRAM word k (11 cycles): read the letter word, read the
-// position word, then write its 8 lanes, one per cycle. Each lane sum is
-// registered with its saturation test (against limits for the shift,
-// set at start), then shifted or replaced by the limit in the next cycle.
-// VADD and VRELU stream one element per cycle: read on read ports A
-// (dst for VADD, src for VRELU) and B (src), register the sum, and write
-// 3 cycles after the read. Reads
-// run ahead of writes, and each element reads and writes only its own
-// index, so src may equal dst.
-// VMUL is unused by the current program, and the device has no LUTs to
-// spare, so its datapath is omitted: a VMUL writes nothing and done
-// pulses two cycles after start. model/isa_sim.py still defines VMUL; a
-// program that uses it needs this datapath restored.
-//
-// Every write data path is registered, and w_en, w_data and the read
-// addresses are 0 while idle (OR-bus, spec section 1). done pulses one
-// cycle after the last write.
 
 module vecop
     import gpt_pkg::*;
@@ -82,8 +62,7 @@ module vecop
     logic [9:0]  ea1;
     logic [8:0]  lane_sum, esum1;
     logic        sat_hi1, sat_lo1;
-    // The shift is split over two stages, by sh_q[1:0] then by
-    // 4 sh_q[3:2]; one 16-way shifter did not fit a cycle at 48 MHz.
+    // Shift split over two stages; one 16-way shift missed 48 MHz
     logic        e2, elast2, sat_hi2, sat_lo2;
     logic [9:0]  ea2;
     logic [15:0] esh2;
@@ -103,8 +82,7 @@ module vecop
         is_vec <= (instr.op == OP_EMBED || instr.op == OP_VADD ||
                    instr.op == OP_VMUL  || instr.op == OP_VRELU);
 
-    // instr is stable from two cycles before start, so this registered
-    // decode is valid whenever the unit uses it.
+    // Registered decode: instr is stable from two cycles before start
     always_ff @(posedge clk)
         is_vadd <= (instr.op == OP_VADD);
 
@@ -124,14 +102,13 @@ module vecop
         else                       return x[15:0];
     endfunction
 
-    // EMBED element: sign-extended byte sum (9 bits), shifted into 24 bits
+    // EMBED element: sign-extended byte sum (9 bits)
     function automatic logic [8:0] embed_sum(input logic [7:0] a,
                                              input logic [7:0] b);
         return $signed({a[7], a}) + $signed({b[7], b});
     endfunction
 
-    // EMBED limits: sum << s saturates iff sum > 32767 >> s or
-    // sum < -(32768 >> s); clamped to the 9-bit sum range
+    // EMBED limits: largest and smallest 9-bit sums that fit after << s
     function automatic logic [8:0] embed_hi(input logic [3:0] s);
         logic [15:0] h;
         h = 16'h7FFF >> s;
@@ -218,8 +195,7 @@ module vecop
                         endcase
                     end
 
-                // EMBED. S_E_ADDR takes the address from tok_a, so no adder
-                // on instr.base feeds the SPRAM address mux.
+                // EMBED; tok_a is precomputed so no adder feeds sp_addr
                 S_E_ADDR: begin
                     sp_re_q   <= 1'b1;
                     sp_addr_q <= tok_a;
@@ -266,8 +242,7 @@ module vecop
             endcase
         end
 
-    // Data registers: no reset. Each is written before anything reads it,
-    // so holding it through reset only cost a clock enable of !rst.
+    // Data registers: no reset, since each is written before it is read
     always_ff @(posedge clk) begin
         // EMBED shift stage: lane sum registered last cycle
         if (e1) begin
@@ -301,10 +276,7 @@ module vecop
 
         case (state)
             S_IDLE: begin
-                // Loaded on every idle cycle, with no condition: nothing
-                // reads tok_a or pos_a before S_E_ADDR, and instr, letter
-                // and pos are stable from two cycles before start, so the
-                // cycle that sees go loads the addresses EMBED uses.
+                // Loaded every idle cycle; instr, letter, pos are stable
                 tok_a <= instr.base + {6'b0, letter, 3'b000};
                 pos_a <= instr.base + {5'b0, 1'b1, 1'b0, pos, 3'b000};
                 if (go) begin

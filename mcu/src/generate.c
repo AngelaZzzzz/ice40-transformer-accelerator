@@ -1,31 +1,13 @@
 // generate.c
-// Word completion. Tokens are BOS at position 0, then the prefix letters
-// at positions 1 to n; each runs the program once. After the last, letters
-// are sampled and run in turn until BOS is sampled or the word has 15
-// letters. The KV cache needs no clearing between words: every position up
-// to the current one is rewritten, and SOFTMAX zeroes later positions.
-// Returns the number of generated letters (written NUL-terminated to out,
-// at most max_out - 1 of them), GENERATE_TIMEOUT if DONE does not rise, or
-// GENERATE_INVALID for a prefix with characters outside a to z or more
-// than 15 letters, or max_out < 1.
-//
-// generate_one runs the same prefix and samples a single token: a letter
-// 0 to 25, or GENERATE_END (BOS) for the end of the word. It reruns the
-// whole prefix each time (about 0.36 ms per letter) rather than reuse the
-// KV cache, and refuses a prefix that already has 15 letters.
-//
-// generate_last_step returns the token sampled last in the latest call,
-// with the probabilities it was sampled from, or -1 if that call sampled
-// nothing.
-//
-// generate_timing reports the FPGA compute time of each run in the last
-// call: from the end of the RUN frame to DONE, which leaves out about 1 us
-// between the run pulse and chip select rising.
+// Word completion on the FPGA. A prefix runs as BOS at position 0, then
+// its letters at positions 1 to n, one program run each. The KV cache
+// needs no clearing: every position up to the current one is
+// rewritten, and SOFTMAX zeroes later ones.
 
 #include "generate.h"
 #include "fpga.h"
 #include "sample.h"
-#include "timing.h"
+#include "STM32L432KC_DWT.h"
 
 #define BOS             26
 #define N_SCORES        27
@@ -37,9 +19,9 @@ static int step_token = -1;
 
 static int run_token(uint8_t token, uint8_t pos) {
     fpga_run(token, pos);
-    uint32_t start = timing_cycles();
+    uint32_t start = dwtCycles();
     int done = fpga_wait_done(DONE_TIMEOUT_US);
-    uint32_t elapsed = timing_elapsed_us(start);
+    uint32_t elapsed = dwtElapsedMicros(start);
 
     if (last_timing.runs == 0 || elapsed < last_timing.min_us) {
         last_timing.min_us = elapsed;
@@ -98,6 +80,8 @@ static int run_prefix(const char *prefix, int length) {
     return 0;
 }
 
+// Reruns the whole prefix (about 0.36 ms per letter) instead of reusing
+// the KV cache
 int generate_one(const char *prefix) {
     int16_t scores[N_SCORES];
     int length;

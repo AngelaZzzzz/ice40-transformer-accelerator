@@ -1,46 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////
 // softmax_unit
-//   SOFTMAX execution unit using the exp and reciprocal tables
+//   SOFTMAX execution unit, bit-exact with softmax() in
+//   model/ref_int.py, in place on the C = 16 scores; positions after
+//   pos become 0. The scores are read three times instead of stored:
+//   MAX finds the maximum, EXP sums exp-table entries, RCP looks up
+//   the reciprocal of the sum, and OUT multiplies each entry by it on
+//   borrowed lane 0 and rounds. The sum's exponent b is 14 to 18 for
+//   C = 16, so shifts by b are 5-way cases. About 3C + 20 cycles.
+//   Shared outputs are 0 when unused (OR-bus, spec section 1).
 ////////////////////////////////////////////////////////////////////////////////
-
-// Bit-exact with softmax() in model/ref_int.py, in place on the C = 16
-// scores s_j = vr[8dst + j], k = shift, positions j <= pos valid:
-//   m     = max of the valid s_j
-//   idx_j = d_j if k = 0, else (d_j + 2^(k-1)) >> k, with d_j = m - s_j,
-//           clipped to 255
-//   e_j   = E[idx_j] (exp_lut.mem) if valid, else 0
-//   total = sum of e_j;  b = floor(log2(total))
-//   r     = R[(total >> (b - 8)) & 255]                 (recip_lut.mem)
-//   vr[8dst + j] = min((e_j * r + 2^(b-1)) >> b, 32767) if valid, else 0
-// total >= E[0] = 32767 (the maximum has d = 0), so 14 <= b <= 18.
-//
-// Phases, each reading the scores once (no score storage):
-//   MAX   running maximum of the valid scores
-//   EXP   table lookups, summed into total
-//   RCP   b, then the reciprocal address and rounding constant (4 cycles)
-//   OUT   table lookups again, e * r on lane 0 (borrowed through l0_*),
-//         round, shift, clamp, write back in place
-// Element pipeline, stage n = n cycles after the read address:
-//   1   ra_data valid; MAX: s_q <= s; EXP and OUT: d_q <= (m + rk) - s,
-//       rk = 2^(k-1) or 0, with m + rk kept in mrk beside m
-//   2   MAX: compare s_q with m; EXP and OUT: exp_addr <= clip(idx)
-//   3   table read
-//   4   exp_data valid; EXP: add to total; OUT: e_q <= e or 0
-//   5   OUT: drive lane 0 with e_q and r
-//   8   l0_acc valid; shift right by b - 1
-//   9   add 1, shift right by 1
-//   10  clamp into the write register; the write happens in stage 11
-// Rounding: since b >= 1, (y + 2^(b-1)) >> b equals ((y >> (b-1)) + 1) >> 1
-// for every y >= 0, which needs no rounding constant. e <= 32767 and
-// r <= 32704 (recip_lut.mem), so y = e * r < 2^30. Because b is one
-// of 14..18, every shift by b (or b - 8 for the table address) is a
-// 5-way case instead of a general shifter. b <= 18 relies on C = 16:
-// total <= 16 x 32767 < 2^19.
-//
-// Reads in OUT run ahead of the in-place writes, so every score is read
-// before it is overwritten. About 3C + 20 cycles (68 for C = 16).
-// Every shared output (ra_addr, w_*, l0_*) is 0 while unused (OR-bus,
-// spec section 1); done pulses one cycle after the last write.
 
 module softmax_unit
     import gpt_pkg::*;
@@ -87,11 +55,9 @@ module softmax_unit
     // Element pipeline per stage: element index at stage 1; valid
     // (j <= pos), last and pass bits
     logic [7:0]  j1;
-    // syn_preserve keeps s_q local: without it synthesis merged s_q with
-    // MATVEC's identical copy of ra_data, 5.6 ns of routing away.
+    // syn_preserve: not merged with MATVEC's distant copy of ra_data
     (* syn_preserve = 1 *) logic signed [15:0] s_q;
-    // Read and write addresses are counted, so no adder on instr.dst
-    // drives the shared vector-register address buses.
+    // Counted, so no adder drives the shared address buses
     logic [9:0]  ra_ptr, wa_ptr;
     logic [10:1] vl, lst, mv, ev, ov;
 
@@ -130,11 +96,7 @@ module softmax_unit
         return r;
     endfunction
 
-    // Table index from dr = d + rk (stage 1): dr >>> k clipped to 0..255.
-    // The clip tests need no shift: dr >>> k < 0 iff dr < 0, and for
-    // dr >= 0, dr >>> k > 255 iff dr has a 1 at bit k + 8 or above (ovm).
-    // Only 8 bits of the shift are kept, so the shift and the tests run in
-    // parallel.
+    // dr >>> k clipped to 0..255; the clip tests (sign, ovm) need no shift
     function automatic logic [7:0] exp_index(input logic signed [17:0] dr,
                                              input logic [3:0] k,
                                              input logic [17:0] ovm);
@@ -232,8 +194,7 @@ module softmax_unit
     always_ff @(posedge clk)
         k_q <= instr.shift;
 
-    // 256 << k wraps to 0 for k >= 10, giving ovm = 0: d + rk < 2^17
-    // never reaches 256 << k there, so the index never clips high.
+    // ovm wraps to 0 for k >= 10, where the index cannot clip high
     always_ff @(posedge clk)
         ovm <= ~((18'd256 << k_q) - 18'd1);
 
@@ -241,16 +202,8 @@ module softmax_unit
         rnd_k <= (instr.shift == 4'd0) ? 15'd0
                                        : 15'd1 << (instr.shift - 4'd1);
 
-    // Maximum in stage 2, from the registered score s_q, so the compare
-    // and the shared enable of m_n and mrk start at flip-flops instead of
-    // the vector-register read. S_MAXW gives the last update one cycle
-    // before the first EXP element reads mrk in its stage 1.
-    // The maximum is held complemented, m_n = ~m = -m - 1, so the compare
-    // is a plain add on the carry chain with no inverting LUTs ahead of it:
-    // s + m_n = s - m - 1, which lies in [-65536, 65534] and fits 17 bits,
-    // and s > m exactly when that sum is >= 0, i.e. bit 16 is clear.
-    // take_first and take_cand are the stage-2 qualifiers, registered from
-    // their stage-1 terms so only one LUT follows the sign bit.
+    // Maximum in stage 2, held complemented (m_n = ~m) so s > m is the
+    // sign of a plain add
     always_ff @(posedge clk) begin
         take_first <= mv[1] && j1 == 8'd0;
         take_cand  <= mv[1] && vl[1];
@@ -290,7 +243,8 @@ module softmax_unit
     assign l0_a   = ov[5] ? e_q : '0;
     assign l0_b   = ov[5] ? r_q : '0;
 
-    // Stages 8 and 9: e * r >= 0, so a logical shift is exact
+    // Stages 8 and 9: (y + 2^(b-1)) >> b as ((y >> (b-1)) + 1) >> 1;
+    // y = e * r >= 0, so a logical shift is exact
     always_ff @(posedge clk) begin
         case (b)
             5'd14:   s8 <= 19'(l0_acc >> 13);
@@ -318,8 +272,7 @@ module softmax_unit
                 default: rcp_addr <= 8'(total >> 10);  // b = 18
             endcase
 
-    // b and r_q: no reset, each written at an earlier step than any read
-    // (step 2 is the table read)
+    // b and r_q: no reset, since each is written before it is read
     always_ff @(posedge clk)
         if (state == S_RCP)
             case (n)

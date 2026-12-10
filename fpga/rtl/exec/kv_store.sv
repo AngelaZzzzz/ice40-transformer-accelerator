@@ -1,22 +1,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 // kv_store
 //   KVSTORE unit writing keys and values into the SPRAM cache
+//   (interface spec section 4); always 64 channels, one register read
+//   per cycle. K layout (ALT = 0): each byte is written with only lane
+//   pos & 7 enabled. V layout (ALT = 1): 8 channels are gathered and
+//   written as one word. About 66 cycles. Shared outputs are 0 when
+//   unused (OR-bus, spec section 1).
 ////////////////////////////////////////////////////////////////////////////////
-
-// Interface spec section 4. For c < 64, p = pos, byte = vr[8src+c][7:0]:
-//   K layout (ALT = 0): word base + 32(c >> 4) + 16(p >> 3) + (c & 15),
-//                       lane p & 7; 64 byte-masked writes
-//   V layout (ALT = 1): word base + 32(c >> 4) + 16((c >> 3) & 1) + p,
-//                       lane c & 7; 8 full-word writes
-// cols_m1 is ignored: KVSTORE always stores 64 channels.
-//
-// One register read per cycle (c = 0 .. 63). In K layout every byte is
-// written 2 cycles after its read, replicated into all lanes with only
-// lane p & 7 enabled. In V layout 8 consecutive channels share a word:
-// lanes 0 to 6 are collected and the word is written with lane 7.
-// About 66 cycles. The SPRAM write port is registered, and every output
-// is 0 while idle (OR-bus, spec section 1); done pulses one cycle after
-// the last write.
 
 module kv_store
     import gpt_pkg::*;
@@ -55,9 +45,7 @@ module kv_store
     assign alt   = instr.flags[F_ALT];
     assign byte1 = ra_data[7:0];
 
-    // Read: one channel per cycle. Control registers are reset; the data
-    // registers (c1, ra_ptr) have no reset, since each is written before
-    // anything reads it.
+    // Read: one channel per cycle; data registers c1, ra_ptr not reset
     always_ff @(posedge clk)
         if (rst) begin
             reading <= 1'b0;
@@ -82,9 +70,7 @@ module kv_store
 
     assign ra_addr = reading ? ra_ptr : '0;
 
-    // Write: registered SPRAM port. K layout writes every channel, V layout
-    // every eighth (lane 7); the address, data, mask and gathered lanes
-    // have no reset.
+    // Write: registered SPRAM port; K writes every channel, V every 8th
     always_ff @(posedge clk)
         if (rst) begin
             we_q   <= 1'b0;

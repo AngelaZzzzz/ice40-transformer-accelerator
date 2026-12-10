@@ -1,13 +1,13 @@
 # Interface specification (authoritative)
 
-## 1. Conventions
+## 1. Clocks, reset and shared ports
 
-- Core clock `clk`: HSOSC at 48 MHz (CLKHF_DIV "0b00"). Nothing may depend on the exact frequency; the fallback is 24 MHz.
-- Pixel clock `pix_clk`: PLL from the UPduino's 12 MHz oscillator (`clk_12m`, P20 through the OSC jumper R16) at 25.125 MHz (section 8). Only VGA logic and the text buffer read port use it.
-- Reset `rst`: active high, synchronous, from `reset_gen` (power-on hold plus the P43 button); `pix_rst` is `rst` synchronized into `pix_clk`; a drop in PLL lock does not reset the pixel-clock logic.
-- Radiant primitives: SP256K (SPRAM), MAC16 via `pmi_dsp`, PLL_B (instantiated directly in `vga_pll`), HSOSC.
-- Shared ports use an OR-bus: every unit drives all of its shared-port outputs (SPRAM core port, vector-register ports, score-buffer write, lane-0 borrow) to 0 whenever it is not executing, and `gpt_top` ORs them together. `done` outputs are ORed into `unit_done`.
-- Shared definitions live in `gpt_pkg.sv`; import it, never duplicate constants.
+- Core clock `clk`: HSOSC at 48 MHz (CLKHF_DIV "0b00"), or 24 MHz ("0b01").
+- Pixel clock `pix_clk`: 25.125 MHz from a PLL on the UPduino's 12 MHz oscillator (`clk_12m`, P20 through the OSC jumper R16; section 8). Only the VGA logic and the text buffer read port use it.
+- Reset `rst`: active high and synchronous, from `reset_gen` (power-on hold and the P43 button). `pix_rst` is `rst` synchronized into `pix_clk`; PLL lock does not affect it.
+- Radiant primitives: SP256K (SPRAM), MAC16 through `pmi_dsp`, PLL_B in `vga_pll`, and HSOSC.
+- OR-bus: each shared port (the SPRAM core port, the vector-register ports, the score-buffer write and the lane-0 borrow) is the OR of every unit's outputs, and each unit drives its outputs to 0 when it is not executing. `unit_done` is the OR of the units' `done` outputs.
+- Shared constants are defined in `gpt_pkg.sv`.
 
 ## 2. Arithmetic (bit-exact)
 
@@ -34,17 +34,17 @@
 
 The sequencer also provides `letter[4:0]` (0 to 26) and `pos[3:0]` (0 to 15). vr[i] is vector-register word i; S8(a, l) is byte lane l of SPRAM word a, sign-extended (lane l = bits 8l+7:8l).
 
-| Op | Code | Owner | Semantics |
-|---|---|---|---|
-| HALT | 0 | Zach | end of program; sets DONE |
-| EMBED | 1 | Angela | for i < C, k = i/8, l = i%8: vr[8dst+i] = sat16((S8(base+8letter+k, l) + S8(base+256+8pos+k, l)) <<< shift) |
-| MATVEC | 2 | Angela | for g < R/8, l < 8: acc = sum over c < C of vr[8src+c] x S8(base+gC+c, l); y = rq(acc, shift, SAT8); if ALT: score[8g+l] = y, else vr[8dst+8g+l] = y |
-| KVSTORE | 3 | Angela | low bytes of vr[8src+c], c < 64, into the cache at base; ALT = 0 K layout, ALT = 1 V layout (section 4) |
-| VADD | 4 | Angela | for i < C: vr[8dst+i] = sat16(vr[8dst+i] + vr[8src+i]) |
-| VMUL | 5 | Angela | for i < C: vr[8dst+i] = rq(vr[8dst+i] x vr[8src+i], shift, 0); unused by the current program, so vecop implements it as a no-op (done, no writes) to save LUTs; isa_sim.py still models it |
-| VRELU | 6 | Angela | for i < C: vr[8dst+i] = max(vr[8src+i], 0); src may equal dst |
-| RMSNORM | 7 | Zach | C elements, src may equal dst; shift = pre-shift a, flags = output offset o; borrows lane 0; exact rule in model/ref_int.py |
-| SOFTMAX | 8 | Zach | in place on C = 16 scores, shift = table index shift k; positions > pos become 0; borrows lane 0; exact rule in model/ref_int.py |
+| Op | Code | Semantics |
+|---|---|---|
+| HALT | 0 | end of program; sets DONE |
+| EMBED | 1 | for i < C, k = i/8, l = i%8: vr[8dst+i] = sat16((S8(base+8letter+k, l) + S8(base+256+8pos+k, l)) <<< shift) |
+| MATVEC | 2 | for g < R/8, l < 8: acc = sum over c < C of vr[8src+c] x S8(base+gC+c, l); y = rq(acc, shift, SAT8); if ALT: score[8g+l] = y, else vr[8dst+8g+l] = y |
+| KVSTORE | 3 | low bytes of vr[8src+c], c < 64, into the cache at base; ALT = 0 K layout, ALT = 1 V layout (section 4) |
+| VADD | 4 | for i < C: vr[8dst+i] = sat16(vr[8dst+i] + vr[8src+i]) |
+| VMUL | 5 | for i < C: vr[8dst+i] = rq(vr[8dst+i] x vr[8src+i], shift, 0); not implemented in vecop (unused) |
+| VRELU | 6 | for i < C: vr[8dst+i] = max(vr[8src+i], 0); src may equal dst |
+| RMSNORM | 7 | C elements, src may equal dst; shift = pre-shift a, flags = output offset o; borrows lane 0; exact rule in model/ref_int.py |
+| SOFTMAX | 8 | in place on C = 16 scores, shift = table index shift k; positions > pos become 0; borrows lane 0; exact rule in model/ref_int.py |
 
 Program guarantees: MATVEC src and dst regions never overlap; the two operands of VADD and VMUL are in different vector-register banks.
 
@@ -199,6 +199,6 @@ DONE (P27 to PA6) is cleared by the `run` pulse at the end of RUN (while CS is s
 - Font ROM: 128 glyphs x 16 rows x 8 bits, 4 EBRs, address {char, row}, bit 7 = leftmost pixel, from `fpga/mem/font.mem` (public-domain 8 x 16 ASCII font).
 - Scroll crosses into `pix_clk` with a 2-flop synchronizer per bit and loads during vertical blanking after two successive samples agree.
 
-## 9. MCU display (Angela)
+## 9. MCU display
 
 `display.c` uses `fpga_write_chars` and `fpga_scroll`. Screen rows 0 to 2 are the header, in white: row 0 is the title ("iCE40 Transformer by A. Zheng & Z. Wood"), row 1 the instructions ("Enter=name, Space=letter, Bksp=delete"), and row 2 the sampling line, blank until the first sample. On the debug branch, row 0 shows the diagnostics line instead of the title. Rows 3 to 14 hold the text. Each line holds one word. The user types a prefix in white on the current line. On Enter, the generated letters follow the prefix on the same line in green, the cursor moves to the start of the next line, and the next prefix starts empty. Space generates a single letter from the current word and appends it in green; if the model ends the word instead, the cursor moves to a new empty line as after Enter, and on a line that already has 15 letters Space does nothing. Enter after one or more Spaces completes the word from the whole line. After each Enter or Space, row 2 shows the last sampling step (for Enter usually the end of the word, for Space its one letter): the chosen token and its probability, then the five most likely tokens, highest first, with integer percentages at the sampling temperature and "." for end of word, for example "l 026% | l 026 i 026 e 012 a 008 y 007". Every percentage has three digits, so each entry keeps its column; every line is 38 characters. Backspace deletes the last letter of the current word, typed (white) or generated (green); whatever remains, in both colors, is the prefix the next Enter completes (at most 15 letters). Backspace at the start of an empty line reopens the word on the text row above: the cursor moves to the end of that word, whose letters and colors `display.c` reads back from its copy of the text rows, and further Backspaces delete from it. Reopening stops at row 3; rows that scrolled off are gone, and the header rows are never touched. A line longer than 40 cells continues on the next row. The hardware scroll register stays at 0 so the header never moves: when the cursor passes row 14, the MCU shifts its copy of rows 3 to 14 up by one row, clears the last, and rewrites the 12 rows with one WRITE_CHAR.

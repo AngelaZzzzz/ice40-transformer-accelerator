@@ -1,12 +1,11 @@
 ////////////////////////////////////////////////////////////////////////////////
 // gpt_top
 //   Accelerator top level: clocks, resets, SPI control, sequencer, execution
-//   units with OR-bus shared ports, memories and VGA text output
+//   units with OR-bus shared ports, memories and VGA text output.
+//   TEXT_INIT preloads the text buffer (power-up screen, both builds)
+//   and VREG_INIT the vector registers (bring-up build). CLKHF_DIV
+//   sets the core clock: "0b00" = 48 MHz, "0b01" = 24 MHz.
 ////////////////////////////////////////////////////////////////////////////////
-
-// TEXT_INIT, when set, preloads the text buffer with the power-up screen
-// (both builds); VREG_INIT preloads the vector registers (the bring-up
-// build). CLKHF_DIV sets the core clock: "0b00" = 48 MHz, "0b01" = 24 MHz.
 
 module gpt_top
     import gpt_pkg::*;
@@ -127,10 +126,7 @@ module gpt_top
         .lock(pll_lock)
     );
 
-    // The pixel-clock logic runs whenever the core is out of reset and is
-    // not reset when PLL lock drops: resetting it on every drop blanked the
-    // screen after each generated word. Its state recovers within a frame
-    // without a reset.
+    // Pixel logic ignores PLL lock: a reset on each lock drop blanked VGA
     synchronizer #(.WIDTH(1)) pix_rst_sync(
         .clk(pix_clk),
         .rst(1'b0),

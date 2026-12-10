@@ -112,7 +112,7 @@ Open `mcu/segger_project/E155_Final_Project.emProject`, build, and download to t
 | `MODE` | Purpose |
 |---|---|
 | `MODE_APP` (0, default) | The demo: type a prefix, press Enter to generate a name or Space for one more letter, Backspace to edit any letter on screen |
-| `MODE_BRINGUP` (3) | Hardware bring-up: loads and verifies the weights, runs the output layer on the FPGA and compares the scores with the Python model (needs the bring-up bitstream) |
+| `MODE_BRINGUP` (1) | Hardware bring-up: loads and verifies the weights, runs the output layer on the FPGA and compares the scores with the Python model (needs the bring-up bitstream) |
 
 The FPGA core clock the firmware expects is `FPGA_CLK_MHZ` in `mcu/src/fpga.h` (48 by default; 24 selects SPI divider 32, 2.5 MHz SCK). For a 24 MHz bitstream, add `FPGA_CLK_MHZ=24` to the project's Preprocessor Definitions option (Code, Preprocessor) in the configuration being built.
 

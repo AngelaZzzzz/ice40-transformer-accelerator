@@ -1,28 +1,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 // text_renderer
 //   Character-cell renderer from text buffer and font ROM to VGA
+//   (interface spec section 8): 40 x 15 cells of 8 x 16 glyphs drawn
+//   at 2x. Stages: cell address, font address, pixel bit, registered
+//   outputs; the syncs pass through the same registers to stay
+//   aligned. Color 0 is white, 1 green. pix_rst blanks the colors and
+//   holds both syncs high.
 ////////////////////////////////////////////////////////////////////////////////
-
-// Interface spec section 8: a 40 x 15 grid of 8 x 16 glyphs drawn at 2x, so
-// each cell is 16 x 32 pixels. For the pixel at (hcount, vcount):
-//   col     = hcount / 16                 glyph column x = (hcount / 2) % 8
-//   row     = vcount / 32                 glyph row    y = (vcount / 2) % 16
-//   memrow  = (row + scroll) mod 15
-//   cell    = memrow x 40 + col           byte = {color, char[6:0]}
-// A pixel is lit when bit 7 - x of font row {char, y} is 1, the char is not
-// 0x00 or 0x20, and the position is not blanked. Color 0 (typed) is white,
-// color 1 (generated) is green.
-//
-// Pipeline, three pix_clk cycles from the counters to the pins:
-//   cycle 0: cell address from the counters (combinational) to text_buffer
-//   cycle 1: text_buffer byte -> font address to font_rom
-//   cycle 2: font_rom row -> pixel bit
-//   cycle 3: registered vga_r/g/b
-// hsync, vsync and blank go through the same three registers, so the
-// picture and the syncs stay aligned and every output pin is driven by a
-// flip-flop.
-//
-// pix_rst sets the color outputs to 0 and holds both syncs inactive (high).
 
 module text_renderer(input  logic        pix_clk,
                      input  logic        pix_rst,
@@ -44,9 +28,8 @@ module text_renderer(input  logic        pix_clk,
 
     localparam int ROWS = 15;
 
-    // Cycle 0: cell address. row is at most 16 (vcount < 525), so one
-    // conditional subtract reduces row + scroll (at most 31) mod 15 for
-    // every visible row; rows in vertical blanking are never shown.
+    // Cycle 0: cell address; one conditional subtract gives mod 15 for
+    // every visible row
     logic [5:0] col;
     logic [4:0] row;
     logic [5:0] sum;

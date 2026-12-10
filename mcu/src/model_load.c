@@ -13,7 +13,7 @@ void model_write_weights(void) {
     fpga_write_spram(0, model_spram, MODEL_NWORDS);
 }
 
-void model_write_program(void) {
+static void model_write_program(void) {
     fpga_write_prog(0, model_prog, MODEL_NINSTR);
 }
 

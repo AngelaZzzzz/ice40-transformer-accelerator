@@ -48,25 +48,19 @@ module cmd_decoder(input  logic        clk,
                               IGNORE} statetype;
     statetype state;
 
-    // One-hot opcode flags, registered in OPCODE, so the data-phase logic
-    // does not decode 8 bits each cycle
+    // Opcode flags registered in OPCODE, so DATA does not decode rx_byte
     logic        op_wspram, op_rspram, op_wprog, op_rscores, op_wchar;
     logic        op_scroll;
     logic [13:0] addr;
     logic [2:0]  byte_count, next_lane;
-    // spi_wdata and pm_wdata are these assembly registers themselves;
-    // the next byte arrives long after the one-cycle write strobe.
+    // Also drive spi_wdata and pm_wdata, stable through each strobe
     logic [63:0] write_word;
     logic [47:0] prog_word;
     logic [63:0] read_word;
     logic [15:0] score_word;
     logic        read_pending, score_req, score_pending, first_read;
     logic        score_inc;
-    // addr + 1, registered. Data bytes arrive at least 8 SCK periods
-    // apart, so addr_p1 has settled before any byte uses it. READ_SPRAM's
-    // first increment also goes through it: ADDR_LO loads addr without the
-    // + 1, and addr takes addr_p1 two cycles later (addr_bump, addr_bump_q),
-    // long before the first data byte, so no adder follows rx_byte.
+    // addr + 1, registered so no adder follows rx_byte
     logic [13:0] addr_p1;
     logic        addr_bump;    // READ_SPRAM: advance addr past the first word
     logic        addr_bump_q;  // addr_p1 holds the loaded address + 1

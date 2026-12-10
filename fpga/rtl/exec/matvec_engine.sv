@@ -1,38 +1,13 @@
 ////////////////////////////////////////////////////////////////////////////////
 // matvec_engine
-//   Eight-lane matrix-vector unit; lends lane 0 to RMSNORM and SOFTMAX
+//   Eight-lane MATVEC unit (interface spec section 3). Each cycle one
+//   SPRAM word gives 8 int8 weights, one per lane, against one shared
+//   activation. After each group of 8 rows, the sums drain through
+//   one requant into the vector registers or, with ALT, the score
+//   buffer. Cycles: (R/8) x C + 8 x (R/8 - 1) + 20. Lends lane 0 to
+//   RMSNORM and SOFTMAX while l0_req is set (spec section 6). Shared
+//   outputs are 0 when unused (OR-bus, spec section 1).
 ////////////////////////////////////////////////////////////////////////////////
-
-// MATVEC (interface spec section 3): for row group g < R/8 and lane l < 8,
-//   acc = sum over c < C of vr[8src+c] x S8(base+gC+c, l)
-//   y   = rq(acc, shift, SAT8)
-//   ALT = 0: vr[8dst+8g+l] = y;  ALT = 1: score[8g+l] = y
-// R = 8(rows_m1+1), C = 8(cols_m1+1). Starts on start with op = MATVEC;
-// ignores every other opcode.
-//
-// Pipeline (cycle t issues one column):
-//   t    SPRAM word base+gC+c and vector-register word 8src+c requested
-//        (base+gC+c is just base plus a running count)
-//   t+2  both registered (sp_q, act), so SPRAM output timing stays short
-//   t+5  term in the lane accumulators (mac_lane latency 3)
-//   after the last column of a group (issued at T), the 8 sums sit in the
-//   lane accumulators from cycle T+5 and drain straight from them through
-//   one requant, one row per cycle, in cycles T+6 .. T+13. Issue pauses
-//   for GAP = 8 cycles after each group except the last, so the next
-//   group's first term lands in cycle T+14, after the last read. Each
-//   result is written to the vector registers or score buffer. done pulses
-//   the cycle after the last write.
-// The pause replaces a 256-bit holding buffer: the device has no LUTs to
-// spare, and each buffer bit cost a feedthrough LUT.
-// Cycles per MATVEC: (R/8) x C issue cycles, plus 8 x (R/8 - 1) pause
-// cycles, plus 20 cycles of fill/drain (requant latency 4).
-//
-// Lane 0 borrow (spec section 6): while l0_req = 1, lane 0 takes l0_a,
-// l0_b, l0_en, l0_clr directly; l0_acc follows 3 cycles after the inputs
-// (see mac_lane.sv). The program never overlaps a borrow with a MATVEC.
-//
-// OR-bus (spec section 1): sp_re, sp_addr, ra_addr, w_*, sb_* are 0
-// whenever they are not in use.
 
 module matvec_engine
     import gpt_pkg::*;
@@ -65,7 +40,8 @@ module matvec_engine
     logic               issuing, last_col, last_grp;
     logic [7:0]         col;
     logic [9:0]         ra_ptr;     // {src, 3'b000} + col
-    localparam int      GAP = 8;    // idle cycles between groups
+    // Pause between groups in place of a 256-bit holding buffer (LUTs)
+    localparam int      GAP = 8;
     logic [3:0]         gap;        // pause cycles left
     logic [4:0]         grp;
     logic [13:0]        ptr;
@@ -97,10 +73,7 @@ module matvec_engine
     assign alt = instr.flags[F_ALT];
 
     // Issue: one column per cycle, GAP idle cycles between groups.
-    // last_col = (col == {cols_m1, 3'b111}), registered: it is computed
-    // one cycle early, as (col == {cols_m1, 3'b110}) when col advances, and
-    // cleared whenever col returns to 0 (never the last column), so no
-    // compare on col sits in front of its loads.
+    // last_col is set one column early, keeping compares off col.
     assign last_grp = (grp == instr.rows_m1);
 
     always_ff @(posedge clk)
@@ -141,8 +114,7 @@ module matvec_engine
 
     assign sp_re   = issuing;
     assign sp_addr = issuing ? ptr : '0;
-    // ra_ptr tracks {src, 3'b000} + col, so no adder sits between the
-    // registers and the shared read-address bus.
+    // Counted, so no adder drives the shared read-address bus
     assign ra_addr = issuing ? ra_ptr : '0;
 
     // Control pipeline, aligned with the data

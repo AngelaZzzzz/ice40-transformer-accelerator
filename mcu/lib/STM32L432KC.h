@@ -19,6 +19,8 @@
 #include "STM32L432KC_USART.h"
 #include "STM32L432KC_SPI.h"
 #include "STM32L432KC_EXTI.h"
+#include "STM32L432KC_DWT.h"
+#include "STM32L432KC_RNG.h"
 
 // Global defines
 
