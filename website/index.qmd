@@ -26,54 +26,67 @@ bit, and each letter takes 0.36 ms to compute.
 ::: {.media-grid}
 
 ::: {.media-item}
-<!-- TODO: replace the placeholder with the photo, e.g.
-![](images/setup.jpg){fig-alt="The finished system"} -->
-<div class="media-placeholder"><i class="bi bi-camera"></i>Photo of the
-finished design</div>
+![](images/setup_photo.jpg){fig-alt="The finished system: a VGA monitor showing generated names, the FPGA and MCU boards wired on a breadboard in a box, and a PS/2 keyboard"}
 
-[Photo]{.media-label}
+[The finished design]{.media-label}
 :::
 
 ::: {.media-item}
-<!-- TODO: replace the placeholder with the video from the course Google
-Drive folder (titled Zheng_Wood_<VideoName>). In Drive: Share -> anyone
-with the link, then copy the file ID into:
-<div class="video-frame"><iframe
-src="https://drive.google.com/file/d/FILE_ID/preview"
-allow="autoplay" allowfullscreen></iframe></div> -->
-<div class="media-placeholder"><i class="bi bi-play-circle"></i>Demo
-video</div>
+```{=html}
+<video controls preload="metadata">
+  <source src="images/zheng_wood_transformer_accelerator_demo.mp4" type="video/mp4">
+</video>
+```
 
-[Video]{.media-label}
+[Demo video]{.media-label}
 :::
 
 :::
 
 ## Specifications
 
-- [x] The VGA monitor displays text with no visible flicker.
-- [x] Letters typed on the keyboard appear on the display as they are
-  typed, up to the model's maximum word length.
-- [x] At power-up, the MCU loads the model into the FPGA without user
-  intervention.
-- [x] Pressing Enter generates a complete word that begins with the typed
-  prefix and displays it after the prefix. An empty prefix generates a
-  word from scratch.
-- [x] The typed prefix and the generated letters are shown in different
-  colors.
-- [x] There is no perceptible delay between pressing Enter and the word
-  appearing.
-- [x] Each generated word ends when the model produces its end-of-word
-  symbol or reaches the maximum word length, whichever comes first.
-- [x] Pressing Enter repeatedly with the same prefix produces different
-  words.
-- [x] When the display is full, earlier words scroll off the top so that
-  the newest word is visible.
-- [x] For a set of test prefixes, the output scores the FPGA computes match
-  the reference model exactly, in simulation and on hardware.
+The design meets all of its specifications. Each one is listed below
+with how the finished system meets it.
 
-The design meets all of these specifications. See [Results](results.qmd)
-for the measurements.
+- [x] **The VGA monitor displays text with no visible flicker.**
+
+  The VGA monitor correctly displays the project information on the first line, the instructions on the second line, the chance of each character on the third line, and generated names on the subsequent lines, with no visible flicker.
+
+- [x] **Letters typed on the keyboard appear on the display as they are typed, up to the model's maximum word length.**
+
+  Letters are displayed on the screen as they are typed, and Backspace, Space and Enter all work as expected. The model has a maximum word length of 15 characters, so the screen shows only the first 15 letters typed and the rest are ignored.
+
+- [x] **At power-up, the MCU loads the model into the FPGA without user intervention.**
+
+  The MCU automatically loads the model into the FPGA at power-up, as demonstrated by the successful generation of names.
+
+- [x] **Pressing Enter generates a complete word that begins with the typed prefix and displays it on the next line. An empty prefix generates a word from scratch.**
+
+  Pressing Enter completes a reasonable name that begins with the typed prefix. Pressing Enter on an empty line generates a name from scratch.
+
+- [x] **The typed prefix and the generated letters can be differentiated (e.g., by colors).**
+
+  The typed prefix, system instructions and letter scores are white, while the generated letters are green.
+
+- [x] **There is no perceptible delay between pressing Enter and the word appearing.**
+
+  The generated word appears immediately after pressing Enter, even when Enter is pressed several times in quick succession. The same applies to Backspace, which deletes a character with no perceptible delay, and Space, which generates a character with no perceptible delay.
+
+- [x] **Each generated word ends when the model produces its end-of-word symbol or reaches the model's maximum word length, whichever comes first.**
+
+  A word ends when the model produces '.', its end-of-word symbol, or when the word reaches 15 characters, whichever comes first. When a name is complete, additional characters typed appear on the next line, and pressing Enter or Space again generates a new word or character on the next line.
+
+- [x] **Pressing Enter repeatedly with the same prefix produces different words.**
+
+  Pressing Enter repeatedly with the same prefix produces different names, since the MCU uses its RNG to sample the next character from a probability distribution. For example, pressing Enter after the prefix “a” generated “ariany”, and pressing Enter after another “a” generated “alany”.
+
+- [x] **When the display is full, earlier words scroll off the top so that the newest word is visible.**
+
+  When we reach the last line of the display, the first name scrolls off the top and all previous names move up one line, so that the newest word is visible. The top three instruction and score lines are unaffected.
+
+- [x] **For a set of test prefixes, the output scores the FPGA computes match the reference model exactly, both in simulation and on hardware.**
+
+  In simulation, `gpt_top_tb` runs the start symbol plus each of 7 test prefixes (empty, “a”, “em”, “ja”, “kri”, “mar”, “zoe”) and passes with 0 mismatches. On hardware, a diagnostic build of the firmware and FPGA runs the start symbol plus “alexandria” (11 positions × 27 scores) at boot and after every generated word, and every score matches the reference computed from the same Python model.
 
 ## Explore the report
 
