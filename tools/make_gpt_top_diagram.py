@@ -18,7 +18,7 @@ THICK = 2.2       # buses wider than 16 bits
 GRAY = "#555555"
 
 fig, ax = plt.subplots(figsize=(20.6, 11.8))
-ax.set_xlim(-10, 2050)
+ax.set_xlim(-110, 2070)
 ax.set_ylim(1160, 15)
 ax.axis("off")
 
@@ -42,7 +42,7 @@ def block(x, y, w, h, inst, module, res="", hard=False, notes=(),
     rect(x, y, w, h)
     if hard:
         rect(x + 3, y + 3, w - 6, h - 6, z=3, fill=False)
-    tab_w = 7.6 * len(module) + 14
+    tab_w = 8.3 * len(module) + 14
     rect(x, y, tab_w, 18, z=4)
     txt(x + 6, y + 9.5, module, size=7.5, bold=True)
     txt(x, y - 8, inst)
@@ -93,9 +93,9 @@ rect(40, 45, 110, 30, z=4)
 txt(50, 61, "gpt_top", size=10, bold=True)
 ax.plot([1465, 1465], [70, 1145], color="black", lw=LW, ls=(0, (5, 4)),
         zorder=1)
-txt(1455, 62, "core clock domain: clk = 48 MHz (HSOSC)", ha="right",
+txt(1455, 1134, "core clock domain: clk = 48 MHz (HSOSC)", ha="right",
     italic=True)
-txt(1475, 62, "pixel clock domain: pix_clk = 25.125 MHz (PLL_B)",
+txt(1475, 1134, "pixel clock domain: pix_clk = 25.125 MHz (PLL_B)",
     italic=True)
 
 # --- Clock and reset (core) ----------------------------------------------
@@ -111,8 +111,8 @@ txt(350, 170, "clk (every core-domain block)", italic=True)
 block(100, 245, 180, 60, "reset", "reset_gen",
       notes=["power-on hold + button"], notes_y=295)
 port(100, 272, "rst_n_async", "L")
-wire([(15, 272), (100, 272)])
-txt(18, 264, "rst_n (P43)")
+wire([(-100, 272), (100, 272)])
+txt(-98, 264, "rst_n (P43)")
 port(280, 272, "rst", "R")
 wire([(280, 272), (345, 272)])
 txt(350, 272, "rst (every core-domain block)", italic=True)
@@ -123,11 +123,11 @@ for y, name, pin in ((395, "sck", "sck (P26 - PA5)"),
                      (425, "mosi", "mosi (P10 - PB5)"),
                      (455, "cs_n", "cs_n (P13 - PA11)")):
     port(150, y, name, "L")
-    wire([(15, y), (150, y)])
-    txt(18, y - 8, pin)
+    wire([(-100, y), (150, y)])
+    txt(-98, y - 8, pin)
 port(150, 505, "miso", "L")
-wire([(150, 505), (15, 505)])
-txt(18, 497, "miso (P12 - PB4)")
+wire([(150, 505), (-100, 505)])
+txt(-98, 497, "miso (P12 - PB4)")
 
 block(440, 340, 230, 260, "decoder", "cmd_decoder",
       notes=["WRITE_SPRAM  READ_SPRAM", "WRITE_PROG  RUN  READ_SCORES",
@@ -142,7 +142,7 @@ for y, name, net, into in ((395, "rx_byte", "rx_byte[7:0]", True),
     else:
         port(340, y, "cs_*", "R")
         port(440, y, "cs_*", "L")
-        net = "cs_active, cs_start"
+        net = "cs_active/start"
     wire([(340, y), (440, y)] if into else [(440, y), (340, y)])
     txt(390, y - 8, net, ha="center", size=5.8)
 
@@ -162,11 +162,11 @@ wire([(670, 370), (700, 370), (700, 205), (760, 205)])
 port(670, 395, "run_letter, run_pos", "R")
 port(760, 232, "run_letter, run_pos", "L")
 wire([(670, 395), (722, 395), (722, 232), (760, 232)])
-txt(727, 318, "[4:0], [3:0]", size=5.8, rot=90, va="center", ha="left")
+txt(734, 318, "[4:0], [3:0]", size=5.8, rot=90, va="center", ha="left")
 
 port(870, 95, "done_flag", "T")
-wire([(870, 95), (870, 84), (15, 84)])
-txt(18, 93, "done (P27 - PA6)")
+wire([(870, 95), (870, 84), (-100, 84)])
+txt(-98, 76, "done (P27 - PA6)")
 
 port(1000, 150, "pm_raddr", "R")
 port(1100, 150, "raddr", "L")
@@ -178,9 +178,9 @@ wire([(1100, 205), (1000, 205)], thick=True)
 txt(1050, 195, "[47:0]", ha="center", size=5.8)
 
 port(590, 340, "pm_*", "T")
-port(1190, 105, "we, waddr, wdata", "T")
-wire([(590, 340), (590, 62), (1190, 62), (1190, 105)], thick=True)
-txt(890, 54, "pm_we, pm_waddr[7:0], pm_wdata[47:0]", ha="center")
+port(1215, 105, "we, waddr, wdata", "T")
+wire([(590, 340), (590, 68), (1215, 68), (1215, 105)], thick=True)
+txt(890, 58, "pm_we, pm_waddr[7:0], pm_wdata[47:0]", ha="center")
 
 port(935, 330, "instr ...", "B")
 port(975, 330, "unit_done", "B")
@@ -205,7 +205,7 @@ for i in range(8):
     txt(lx + 29, ly + 17, f"lane{i}", ha="center", size=6)
     txt(lx + 29, ly + 30, "MAC16", ha="center", size=6)
 rect(775, 680, 256, 60, z=3)
-rect(775, 680, 68, 18, z=4)
+rect(775, 680, 72, 18, z=4)
 txt(781, 689.5, "requant", size=7.5, bold=True)
 txt(785, 712, "round, shift, saturate to 16 or 8 bits", size=6.2)
 txt(785, 726, "4 stages, one row per cycle", size=6.2)
@@ -213,7 +213,7 @@ wire([(903, 622), (903, 680)], thick=True)
 txt(910, 652, "acc[31:0]", size=5.8)
 
 UNITS = [
-    (440, 60, "vec", "vecop", ["EMBED, VADD, VRELU"]),
+    (440, 60, "vec", "vecop", ["EMBED VADD VRELU"]),
     (520, 60, "kv", "kv_store", ["KVSTORE"]),
     (600, 70, "rmsnorm", "rmsnorm_unit", ["RMSNORM"]),
     (690, 70, "softmax", "softmax_unit", ["SOFTMAX"]),
@@ -229,7 +229,7 @@ dot(TRUNK_X, 500)
 txt(1062, 655, "shared ports, ORed in gpt_top", rot=90, ha="center",
     va="center", italic=True)
 
-block(1290, 610, 140, 150, "rsqrt_rom, exp_rom, rcp_rom", "lut_rom",
+block(1290, 610, 140, 150, "*_rom (3 instances)", "lut_rom",
       notes=["3 x (256 x 16 b)", "EBR x3"], notes_y=690)
 wire([(1240, 655), (1290, 655)], both=True)
 port(1290, 655, "rsqrt", "L")
@@ -279,13 +279,13 @@ txt(940, 824, "sp_rdata[63:0] back to the units", ha="right", size=5.8)
 txt(1085, 800, "ra_addr[9:0], rb_addr[9:0], w_en, w_addr[9:0],", size=5.8)
 txt(1085, 811, "w_data[15:0]; ra_data[15:0], rb_data[15:0] back",
     size=5.8)
-txt(1206, 838, "sb_we, sb_waddr, sb_wdata[15:0]", size=5.8)
+txt(1295, 838, "sb_we, sb_waddr, sb_wdata", size=5.8, ha="center")
 
 # cmd_decoder to the memories
 port(480, 600, "spi_*", "B")
 wire([(480, 600), (480, 950), (760, 950)], thick=True, both=True)
 port(760, 950, "spi", "L")
-txt(471, 770, "spi_re, spi_we, spi_addr[13:0], spi_wdata[63:0]; "
+txt(466, 770, "spi_re, spi_we, spi_addr[13:0], spi_wdata[63:0]; "
     "sp_rdata[63:0]", rot=90, ha="center", va="center", size=5.8)
 
 port(530, 600, "sb_*", "B")
@@ -302,28 +302,28 @@ wire([(630, 600), (630, 1120), (1875, 1120), (1875, 1020)])
 txt(900, 1113, "scroll_we, scroll_data[3:0]", ha="center", size=5.8)
 
 # --- Pixel clock domain ---------------------------------------------------
-block(1580, 125, 220, 80, "pll", "vga_pll", "PLL 1/1", hard=True,
+block(1605, 125, 220, 80, "pll", "vga_pll", "PLL 1/1", hard=True,
       notes=["PLL_B: 12 MHz x 67 / 32"], notes_y=192)
-port(1580, 165, "ref_clk", "L")
-wire([(1490, 165), (1580, 165)])
+port(1605, 165, "ref_clk", "L")
+wire([(1490, 165), (1605, 165)])
 txt(1492, 157, "clk_12m (P20)")
-port(1800, 165, "pix_clk", "R")
-wire([(1800, 165), (1835, 165)])
-txt(1840, 159, "pix_clk (every", italic=True)
-txt(1840, 171, "pixel-domain block)", italic=True)
+port(1825, 165, "pix_clk", "R")
+wire([(1825, 165), (1855, 165)])
+txt(1860, 159, "pix_clk (pixel", italic=True)
+txt(1860, 171, "domain)", italic=True)
 
 block(1520, 270, 260, 110, "timing", "vga_timing",
       notes=["800 x 525 total,", "640 x 480 visible"], notes_y=305)
 block(1520, 450, 260, 280, "renderer", "text_renderer",
       notes=["40 x 15 cells,", "8 x 16 glyphs at 2x;", "white = typed,",
              "green = generated"], notes_y=570)
-for x, name, width in ((1640, "hcount", "[9:0]"), (1670, "vcount", "[9:0]"),
-                       (1700, "hsync", ""), (1730, "vsync", ""),
-                       (1760, "blank", "")):
+for x, name, width in ((1655, "hcount", "[9:0]"), (1683, "vcount", "[9:0]"),
+                       (1711, "hsync", ""), (1739, "vsync", ""),
+                       (1767, "blank", "")):
     port(x, 380, name, "B")
     port(x, 450, name, "T")
     wire([(x, 380), (x, 450)])
-txt(1632, 415, "[9:0]", ha="right", size=5.8)
+txt(1647, 415, "[9:0]", ha="right", size=5.8)
 
 for y, name, pin in ((515, "vga_hs", "vga_hs (P44)"),
                      (540, "vga_vs", "vga_vs (P45)"),
@@ -332,33 +332,33 @@ for y, name, pin in ((515, "vga_hs", "vga_hs (P44)"),
                      (615, "vga_b", "vga_b (P48)")):
     port(1780, y, name, "R")
     wire([(1780, y), (2040, y)])
-    txt(1965, y - 8, pin)
-txt(1965, 630, "R, G, B through", size=5.8, color=GRAY, italic=True)
-txt(1965, 641, "270 ohm", size=5.8, color=GRAY, italic=True)
+    txt(1975, y - 8, pin)
+txt(1975, 630, "R, G, B through", size=5.8, color=GRAY, italic=True)
+txt(1975, 641, "270 ohm", size=5.8, color=GRAY, italic=True)
 
-block(1500, 900, 160, 130, "tbuf", "text_buffer",
+block(1500, 900, 170, 130, "tbuf", "text_buffer",
       notes=["EBR x2", "wclk = clk", "rclk = pix_clk", "{color, char[6:0]}"],
       notes_y=945)
-port(1600, 730, "tb_raddr", "B")
-port(1630, 730, "tb_rdata", "B")
-port(1600, 900, "raddr", "T")
-port(1630, 900, "rdata", "T")
-wire([(1600, 730), (1600, 900)])
-wire([(1630, 900), (1630, 730)])
-txt(1594, 815, "[9:0]", ha="right", size=5.8)
-txt(1636, 815, "[7:0]", size=5.8)
+port(1618, 730, "tb_raddr", "B")
+port(1645, 730, "tb_rdata", "B")
+port(1618, 900, "raddr", "T")
+port(1645, 900, "rdata", "T")
+wire([(1618, 730), (1618, 900)])
+wire([(1645, 900), (1645, 730)])
+txt(1612, 765, "[9:0]", ha="right", size=5.8)
+txt(1651, 765, "[7:0]", size=5.8)
 port(1580, 1030, "write", "B")
 
-block(1655, 800, 160, 95, "font", "font_rom",
+block(1660, 800, 160, 95, "font", "font_rom",
       notes=["EBR x4", "128 glyphs x", "16 rows x 8 b"], notes_y=850)
-port(1745, 730, "font_addr", "B")
-port(1770, 730, "font_data", "B")
-port(1745, 800, "addr", "T")
-port(1770, 800, "data", "T")
-wire([(1745, 730), (1745, 800)])
-wire([(1770, 800), (1770, 730)])
-txt(1739, 765, "[10:0]", ha="right", size=5.8)
-txt(1776, 765, "[7:0]", size=5.8)
+port(1750, 730, "font_addr", "B")
+port(1772, 730, "font_data", "B")
+port(1750, 800, "addr", "T")
+port(1772, 800, "data", "T")
+wire([(1750, 730), (1750, 800)])
+wire([(1772, 800), (1772, 730)])
+txt(1744, 765, "[10:0]", ha="right", size=5.8)
+txt(1778, 765, "[7:0]", size=5.8)
 
 block(1800, 920, 150, 100, "scroll_sync", "scroll_cdc",
       notes=["2-FF synchronizer,", "loads in vertical blank"],
@@ -367,7 +367,7 @@ port(1920, 920, "q", "T")
 port(1875, 1020, "d", "B")
 port(1780, 655, "scroll", "R")
 wire([(1920, 920), (1920, 655), (1780, 655)])
-txt(1926, 800, "scroll[3:0]", size=5.8)
+txt(1914, 800, "scroll[3:0]", size=5.8, ha="right")
 
 # --- Resources and legend -------------------------------------------------
 rect(70, 640, 380, 480, z=2)
@@ -397,7 +397,7 @@ ax.plot([85, 115], [922, 922], color="black", lw=LW, ls=(0, (5, 4)),
         zorder=5)
 txt(125, 922, "dashed: clock-domain boundary or unit group")
 dot(100, 944)
-txt(125, 944, "dot: connected nets (crossings without a dot are not)")
+txt(125, 944, "dot: connected nets")
 txt(85, 966, "gray italic: resources the block uses", italic=True,
     color=GRAY)
 txt(85, 1000, "Every core-domain block is clocked by clk and reset by rst;",
