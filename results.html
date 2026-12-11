@@ -321,6 +321,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#correctness" id="toc-correctness" class="nav-link" data-scroll-target="#correctness">Correctness</a></li>
   <li><a href="#speed" id="toc-speed" class="nav-link" data-scroll-target="#speed">Speed</a></li>
   <li><a href="#fpga-resources" id="toc-fpga-resources" class="nav-link" data-scroll-target="#fpga-resources">FPGA resources</a></li>
+  <li><a href="#timing" id="toc-timing" class="nav-link" data-scroll-target="#timing">Timing</a></li>
   </ul>
 </nav>
     </div>
@@ -357,16 +358,45 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><strong>Quantization:</strong> the integer model, which the hardware matches bit for bit, has a validation loss of 1.977 nats per letter, against 1.975 for the floating-point model.</li>
 <li><strong>Simulation:</strong> for seven test prefixes, the 27 scores and the attention cache computed by the complete FPGA design match the integer model exactly after every letter.</li>
-<li><strong>Hardware:</strong> the scores the FPGA computes match the integer model exactly, and every weight read back from SPRAM matches what the MCU wrote.</li>
+<li><strong>Hardware:</strong> a diagnostic build runs the start symbol plus “alexandria” (11 positions × 27 scores) at boot and after every generated word, and every score matches the integer model. Every weight read back from SPRAM matches what the MCU wrote.</li>
 </ul>
 </section>
 <section id="speed" class="level2">
 <h2 class="anchored" data-anchor-id="speed">Speed</h2>
-<p>Each letter takes 17,475 clock cycles, which is 0.36 ms at 48 MHz. A 15-letter word therefore needs about 6 ms of computation, which a user can’t notice. About three quarters of the cycles are multiply-accumulates.</p>
+<p>We measured speed on the hardware with a timer on the MCU, over seven generated names.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Measurement</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FPGA compute time per letter</td>
+<td>357 µs (identical on all 58 runs)</td>
+</tr>
+<tr class="even">
+<td>Enter to finished name on screen</td>
+<td>3.6 to 6.3 ms for names of 6 to 9 letters</td>
+</tr>
+<tr class="odd">
+<td>Total time per letter, with SPI and sampling</td>
+<td>about 0.6 ms</td>
+</tr>
+</tbody>
+</table>
+<p>In simulation each letter takes 17,475 clock cycles, which is 364 µs at a nominal 48 MHz. The measured 357 µs is within 2% of that, well inside the tolerance of the FPGA’s internal oscillator. About three quarters of the cycles are multiply-accumulates.</p>
+<p>A name appears within about 6 ms of pressing Enter, which a user can’t notice.</p>
 <p>For comparison, gateGPT runs a model 12 times smaller (8,664 parameters) in 14.5 to 18.6 µs per letter on a Virtex-5. We run a larger model on a device with 13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency.</p>
 </section>
 <section id="fpga-resources" class="level2">
 <h2 class="anchored" data-anchor-id="fpga-resources">FPGA resources</h2>
+<p>The complete design fits the iCE40UP5K with every DSP block, SPRAM block and the PLL in use. These numbers are from the Radiant map report.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -375,6 +405,14 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 </thead>
 <tbody>
+<tr class="odd">
+<td>LUTs</td>
+<td>4,748 of 5,280 (90%)</td>
+</tr>
+<tr class="even">
+<td>Flip-flops</td>
+<td>2,247 of 5,280 (43%)</td>
+</tr>
 <tr class="odd">
 <td>sysDSP blocks</td>
 <td>8 of 8</td>
@@ -385,15 +423,44 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td>EBR blocks</td>
-<td>21 of 30</td>
+<td>21 of 30 (70%)</td>
 </tr>
 <tr class="even">
 <td>PLL</td>
 <td>1 of 1</td>
 </tr>
+<tr class="odd">
+<td>I/O pins</td>
+<td>12 of 39</td>
+</tr>
 </tbody>
 </table>
-<p>The matrix-vector datapath, which does nearly all of the arithmetic, uses 1,309 of 5,280 LUTs (25%) and 631 flip-flops (12%), and meets 48 MHz with no setup or hold violations.</p>
+</section>
+<section id="timing" class="level2">
+<h2 class="anchored" data-anchor-id="timing">Timing</h2>
+<p>The design places and routes with no setup or hold violations. Radiant analyzes setup at the slow corner (100 °C) and hold at the fast corner (−40 °C).</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Clock</th>
+<th>Target</th>
+<th>Worst setup slack</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Core clock <code>clk</code></td>
+<td>48 MHz</td>
+<td>0.56 ns</td>
+</tr>
+<tr class="even">
+<td>Pixel clock <code>pix_clk</code></td>
+<td>25.125 MHz</td>
+<td>12.3 ns</td>
+</tr>
+</tbody>
+</table>
+<p>The worst hold slack is 1.2 ns. The core clock’s slack means its longest path takes 20.3 ns of the 20.8 ns period.</p>
 
 
 </section>

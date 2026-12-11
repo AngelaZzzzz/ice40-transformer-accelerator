@@ -53,21 +53,28 @@
     "href": "results.html#correctness",
     "title": "Results",
     "section": "Correctness",
-    "text": "Correctness\n\nQuantization: the integer model, which the hardware matches bit for bit, has a validation loss of 1.977 nats per letter, against 1.975 for the floating-point model.\nSimulation: for seven test prefixes, the 27 scores and the attention cache computed by the complete FPGA design match the integer model exactly after every letter.\nHardware: the scores the FPGA computes match the integer model exactly, and every weight read back from SPRAM matches what the MCU wrote."
+    "text": "Correctness\n\nQuantization: the integer model, which the hardware matches bit for bit, has a validation loss of 1.977 nats per letter, against 1.975 for the floating-point model.\nSimulation: for seven test prefixes, the 27 scores and the attention cache computed by the complete FPGA design match the integer model exactly after every letter.\nHardware: a diagnostic build runs the start symbol plus “alexandria” (11 positions × 27 scores) at boot and after every generated word, and every score matches the integer model. Every weight read back from SPRAM matches what the MCU wrote."
   },
   {
     "objectID": "results.html#speed",
     "href": "results.html#speed",
     "title": "Results",
     "section": "Speed",
-    "text": "Speed\nEach letter takes 17,475 clock cycles, which is 0.36 ms at 48 MHz. A 15-letter word therefore needs about 6 ms of computation, which a user can’t notice. About three quarters of the cycles are multiply-accumulates.\nFor comparison, gateGPT runs a model 12 times smaller (8,664 parameters) in 14.5 to 18.6 µs per letter on a Virtex-5. We run a larger model on a device with 13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency."
+    "text": "Speed\nWe measured speed on the hardware with a timer on the MCU, over seven generated names.\n\n\n\n\n\n\n\nMeasurement\nResult\n\n\n\n\nFPGA compute time per letter\n357 µs (identical on all 58 runs)\n\n\nEnter to finished name on screen\n3.6 to 6.3 ms for names of 6 to 9 letters\n\n\nTotal time per letter, with SPI and sampling\nabout 0.6 ms\n\n\n\nIn simulation each letter takes 17,475 clock cycles, which is 364 µs at a nominal 48 MHz. The measured 357 µs is within 2% of that, well inside the tolerance of the FPGA’s internal oscillator. About three quarters of the cycles are multiply-accumulates.\nA name appears within about 6 ms of pressing Enter, which a user can’t notice.\nFor comparison, gateGPT runs a model 12 times smaller (8,664 parameters) in 14.5 to 18.6 µs per letter on a Virtex-5. We run a larger model on a device with 13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency."
   },
   {
     "objectID": "results.html#fpga-resources",
     "href": "results.html#fpga-resources",
     "title": "Results",
     "section": "FPGA resources",
-    "text": "FPGA resources\n\n\n\nResource\nUsed\n\n\n\n\nsysDSP blocks\n8 of 8\n\n\nSPRAM blocks\n4 of 4 (82% full)\n\n\nEBR blocks\n21 of 30\n\n\nPLL\n1 of 1\n\n\n\nThe matrix-vector datapath, which does nearly all of the arithmetic, uses 1,309 of 5,280 LUTs (25%) and 631 flip-flops (12%), and meets 48 MHz with no setup or hold violations."
+    "text": "FPGA resources\nThe complete design fits the iCE40UP5K with every DSP block, SPRAM block and the PLL in use. These numbers are from the Radiant map report.\n\n\n\nResource\nUsed\n\n\n\n\nLUTs\n4,748 of 5,280 (90%)\n\n\nFlip-flops\n2,247 of 5,280 (43%)\n\n\nsysDSP blocks\n8 of 8\n\n\nSPRAM blocks\n4 of 4 (82% full)\n\n\nEBR blocks\n21 of 30 (70%)\n\n\nPLL\n1 of 1\n\n\nI/O pins\n12 of 39"
+  },
+  {
+    "objectID": "results.html#timing",
+    "href": "results.html#timing",
+    "title": "Results",
+    "section": "Timing",
+    "text": "Timing\nThe design places and routes with no setup or hold violations. Radiant analyzes setup at the slow corner (100 °C) and hold at the fast corner (−40 °C).\n\n\n\nClock\nTarget\nWorst setup slack\n\n\n\n\nCore clock clk\n48 MHz\n0.56 ns\n\n\nPixel clock pix_clk\n25.125 MHz\n12.3 ns\n\n\n\nThe worst hold slack is 1.2 ns. The core clock’s slack means its longest path takes 20.3 ns of the 20.8 ns period."
   },
   {
     "objectID": "index.html",
@@ -88,14 +95,14 @@
     "href": "index.html#demo",
     "title": "iCE40 Transformer Accelerator",
     "section": "Demo",
-    "text": "Demo\n\n\n\n\nPhoto of the finished design\n\nPhoto\n\n\n\n\nDemo video\n\nVideo"
+    "text": "Demo\n\n\n\nThe finished design\n\n\n\nDemo video (open in Google Drive)"
   },
   {
     "objectID": "index.html#specifications",
     "href": "index.html#specifications",
     "title": "iCE40 Transformer Accelerator",
     "section": "Specifications",
-    "text": "Specifications\n\nThe VGA monitor displays text with no visible flicker.\nLetters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.\nAt power-up, the MCU loads the model into the FPGA without user intervention.\nPressing Enter generates a complete word that begins with the typed prefix and displays it after the prefix. An empty prefix generates a word from scratch.\nThe typed prefix and the generated letters are shown in different colors.\nThere is no perceptible delay between pressing Enter and the word appearing.\nEach generated word ends when the model produces its end-of-word symbol or reaches the maximum word length, whichever comes first.\nPressing Enter repeatedly with the same prefix produces different words.\nWhen the display is full, earlier words scroll off the top so that the newest word is visible.\nFor a set of test prefixes, the output scores the FPGA computes match the reference model exactly, in simulation and on hardware.\n\nThe design meets all of these specifications. See Results for the measurements."
+    "text": "Specifications\nThe design meets all of its specifications. Each one is listed below with how the finished system meets it.\n\nThe VGA monitor displays text with no visible flicker.\nThe VGA monitor correctly displays the project information on the first line, the instructions on the second line, the chance of each character on the third line, and generated names on the subsequent lines, with no visible flicker.\nLetters typed on the keyboard appear on the display as they are typed, up to the model’s maximum word length.\nLetters are displayed on the screen as they are typed, and Backspace, Space and Enter all work as expected. The model has a maximum word length of 15 characters, so the screen shows only the first 15 letters typed and the rest are ignored.\nAt power-up, the MCU loads the model into the FPGA without user intervention.\nThe MCU automatically loads the model into the FPGA at power-up, as demonstrated by the successful generation of names.\nPressing Enter generates a complete word that begins with the typed prefix and displays it on the next line. An empty prefix generates a word from scratch.\nPressing Enter completes a reasonable name that begins with the typed prefix. Pressing Enter on an empty line generates a name from scratch.\nThe typed prefix and the generated letters can be differentiated (e.g., by colors).\nThe typed prefix, system instructions and letter scores are white, while the generated letters are green.\nThere is no perceptible delay between pressing Enter and the word appearing.\nThe generated word appears immediately after pressing Enter, even when Enter is pressed several times in quick succession. The same applies to Backspace, which deletes a character with no perceptible delay, and Space, which generates a character with no perceptible delay.\nEach generated word ends when the model produces its end-of-word symbol or reaches the model’s maximum word length, whichever comes first.\nA word ends when the model produces ‘.’, its end-of-word symbol, or when the word reaches 15 characters, whichever comes first. When a name is complete, additional characters typed appear on the next line, and pressing Enter or Space again generates a new word or character on the next line.\nPressing Enter repeatedly with the same prefix produces different words.\nPressing Enter repeatedly with the same prefix produces different names, since the MCU uses its RNG to sample the next character from a probability distribution. For example, pressing Enter after the prefix “a” generated “ariany”, and pressing Enter after another “a” generated “alany”.\nWhen the display is full, earlier words scroll off the top so that the newest word is visible.\nWhen we reach the last line of the display, the first name scrolls off the top and all previous names move up one line, so that the newest word is visible. The top three instruction and score lines are unaffected.\nFor a set of test prefixes, the output scores the FPGA computes match the reference model exactly, both in simulation and on hardware.\nIn simulation, gpt_top_tb runs the start symbol plus each of 7 test prefixes (empty, “a”, “em”, “ja”, “kri”, “mar”, “zoe”) and passes with 0 mismatches. On hardware, a diagnostic build of the firmware and FPGA runs the start symbol plus “alexandria” (11 positions × 27 scores) at boot and after every generated word, and every score matches the reference computed from the same Python model."
   },
   {
     "objectID": "index.html#explore-the-report",
@@ -165,7 +172,7 @@
     "href": "fpga.html#timing-closure",
     "title": "FPGA Design",
     "section": "Timing closure",
-    "text": "Timing closure\nThe matrix-vector datapath first reached 44.5 MHz. After we pipelined the requantizer and duplicated a high-fanout enable signal, it met 48 MHz with no setup or hold violations."
+    "text": "Timing closure\nThe matrix-vector datapath first reached 44.5 MHz. After we pipelined the requantizer and duplicated a high-fanout enable signal, it met 48 MHz. The complete design also meets 48 MHz with no setup or hold violations, with 0.56 ns of slack on its longest path, and uses 4,748 of the 5,280 LUTs (90%)."
   },
   {
     "objectID": "mcu.html",
@@ -193,21 +200,21 @@
     "href": "mcu.html#ps2-keyboard",
     "title": "MCU Design",
     "section": "PS/2 keyboard",
-    "text": "PS/2 keyboard\nAn EXTI interrupt fires on each falling edge of the keyboard clock and reads one data bit. The decoder assembles the 11-bit frames (start bit, 8 data bits, odd parity, stop bit), drops any frame that fails a framing check, and maps the scan codes for the 26 letters, Enter and Backspace to characters. It ignores every other key and the keyboard’s auto-repeat. Decoded keys go into a ring buffer that the main loop reads."
+    "text": "PS/2 keyboard\nAn EXTI interrupt fires on each falling edge of the keyboard clock and reads one data bit. The decoder assembles the 11-bit frames (start bit, 8 data bits, odd parity, stop bit), drops any frame that fails a framing check, and maps the scan codes for the 26 letters, Enter, Space and Backspace to characters. It ignores every other key and the keyboard’s auto-repeat. Decoded keys go into a ring buffer that the main loop reads."
   },
   {
     "objectID": "mcu.html#generation-and-sampling",
     "href": "mcu.html#generation-and-sampling",
     "title": "MCU Design",
     "section": "Generation and sampling",
-    "text": "Generation and sampling\nTo generate a word, the MCU sends the prefix one letter at a time, then repeatedly reads the 27 scores, applies softmax in floating point and samples the next letter using the hardware RNG. It stops at the end-of-word symbol or the maximum word length of 15 letters."
+    "text": "Generation and sampling\nTo generate a word, the MCU sends the prefix one letter at a time, then repeatedly reads the 27 scores, applies softmax in floating point and samples the next letter using the hardware RNG. It stops at the end-of-word symbol or the maximum word length of 15 letters. Enter generates the rest of the name, and Space generates one letter."
   },
   {
     "objectID": "mcu.html#vga-text-output",
     "href": "mcu.html#vga-text-output",
     "title": "MCU Design",
     "section": "VGA text output",
-    "text": "VGA text output\ndisplay.c keeps a cursor on the 40 × 15 grid. The top two rows are a fixed header, and the 13 rows below hold the text. Typed letters are written in white, and on Enter the generated letters follow the prefix on the same line in green. When the text reaches the bottom row, the MCU shifts its copy of the text rows up by one and rewrites them."
+    "text": "VGA text output\ndisplay.c keeps a cursor on the 40 × 15 grid. The top three rows are a fixed header (the title, the instructions and the chances of the most likely next letters), and the 12 rows below hold the text. Typed letters are written in white, and on Enter the generated letters follow the prefix on the same line in green. When the text reaches the bottom row, the MCU shifts its copy of the text rows up by one and rewrites them."
   },
   {
     "objectID": "system.html",

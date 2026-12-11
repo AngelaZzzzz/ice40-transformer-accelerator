@@ -1039,12 +1039,26 @@ pre {
 
 .media-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* A 3:4 photo beside a 16:9 video, at the same height */
+  grid-template-columns: minmax(0, 27fr) minmax(0, 64fr);
   gap: 1.25rem;
+  align-items: start;
   margin: 1rem 0 0.5rem;
 }
 
+.media-item .quarto-figure,
+.media-item figure,
+.media-item p:has(img) {
+  margin: 0;
+}
+
+.media-item video {
+  display: block;
+  background: #000;
+}
+
 .media-item img,
+.media-item video,
 .media-item .video-frame,
 .media-placeholder {
   width: 100%;
@@ -1053,6 +1067,10 @@ pre {
   border: 1px solid var(--az-border);
   box-shadow: var(--az-shadow);
   object-fit: cover;
+}
+
+.media-item img {
+  aspect-ratio: 3 / 4;
 }
 
 .media-item .video-frame {
