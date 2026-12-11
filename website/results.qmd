@@ -1,6 +1,6 @@
 ---
 title: "Results"
-subtitle: "What works, measured"
+subtitle: "Performance, resource usage, and timing measurements"
 ---
 
 ## Summary
